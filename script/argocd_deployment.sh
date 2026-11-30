@@ -29,14 +29,14 @@ then
   rm argocd-linux-amd64
 fi
 
-# Argocd login
+# Argocd login (use grpc-web since HTTP/2 is disabled due to CVE-2026-123007)
 argocd login $ARGOCD_ENDPOINT \
   --username $ARGOCD_USERNAME \
   --password $ARGOCD_PASSWORD \
-  --insecure --config $ARGOCD_CONFIG_PATH
+  --insecure --grpc-web --config $ARGOCD_CONFIG_PATH
 
 # Argocd set simple server image
-argocd app set simple-server --helm-set image.tag=$IMAGE_TAG --config $ARGOCD_CONFIG_PATH
+argocd app set simple-server --helm-set image.tag=$IMAGE_TAG --grpc-web --config $ARGOCD_CONFIG_PATH
 
 # Argocd wait for sync (10 minute timeout for large deployments like ingress changes)
-argocd app wait simple-server --timeout 600 --config $ARGOCD_CONFIG_PATH
+argocd app wait simple-server --timeout 600 --grpc-web --config $ARGOCD_CONFIG_PATH
