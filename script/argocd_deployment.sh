@@ -38,5 +38,5 @@ argocd login $ARGOCD_ENDPOINT \
 # Argocd set simple server image
 argocd app set simple-server --helm-set image.tag=$IMAGE_TAG --config $ARGOCD_CONFIG_PATH
 
-# Argocd wait for sync
-argocd app wait simple-server --config $ARGOCD_CONFIG_PATH
+# Argocd wait for sync (10 minute timeout for large deployments like ingress changes)
+argocd app wait simple-server --timeout 600 --config $ARGOCD_CONFIG_PATH
