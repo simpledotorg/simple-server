@@ -30,12 +30,15 @@ then
 fi
 
 # Argocd login
-# --grpc-web: ingress-nginx in container-deployment has HTTP/2 disabled
-# (use-http2: "false"), and native gRPC needs HTTP/2. gRPC-Web works over HTTP/1.1.
+# ingress-nginx in container-deployment has HTTP/2 disabled (use-http2: "false"),
+# and native gRPC needs HTTP/2, so every argocd call uses --grpc-web (HTTP/1.1).
+# --skip-test-tls: login's TLS pre-check is a native gRPC dial that ignores
+# --grpc-web; over HTTP/1.1 it never connects and fails after 30s with
+# "context deadline exceeded".
 argocd login $ARGOCD_ENDPOINT \
   --username $ARGOCD_USERNAME \
   --password $ARGOCD_PASSWORD \
-  --insecure --grpc-web --config $ARGOCD_CONFIG_PATH
+  --insecure --grpc-web --skip-test-tls --config $ARGOCD_CONFIG_PATH
 
 # Argocd set simple server image
 argocd app set simple-server --helm-set image.tag=$IMAGE_TAG --grpc-web --config $ARGOCD_CONFIG_PATH
