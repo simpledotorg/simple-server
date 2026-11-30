@@ -18,6 +18,10 @@ RSpec.describe ExotelCallDetailsJob, type: :job do
             EndTime: stubbed_call_end_time}}
   end
 
+  it "does not log its arguments, which include phone numbers" do
+    expect(described_class.log_arguments?).to be(false)
+  end
+
   it "should populate a call log" do
     allow_any_instance_of(ExotelAPIService).to receive(:call_details).with(call_id).and_return(stubbed_call_details)
 
