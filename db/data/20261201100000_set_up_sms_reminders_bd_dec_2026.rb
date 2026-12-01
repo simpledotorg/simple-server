@@ -23,7 +23,10 @@ class SetUpSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
     }
   end
 
-  MAX_PATIENTS_PER_DAY = 5000
+  # No business cap for this campaign: every eligible patient gets reminders
+  # (AlphaSMS sends as long as the wallet has credit). The experiment engine
+  # needs an integer, so this is set far above the daily volume in these upazilas.
+  MAX_PATIENTS_PER_DAY = 1_000_000
 
   # district => upazilas (facilities.district => facilities.zone)
   APPROVED_UPAZILAS = {
