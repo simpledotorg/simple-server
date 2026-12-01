@@ -1,0 +1,81 @@
+<div class="page-header">
+  <h1 class="page-title">Preview SMS reminder campaign</h1>
+  <p class="page-description">Check the numbers before creating. Nothing has been saved yet.</p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<% blocked = @planned_experiments.reject(&:valid?) %>
+<% if blocked.any? %>
+  <div class="alert alert-danger">
+    <strong>These months can't be created:</strong>
+    <ul class="mb-0">
+      <% blocked.each do |experiment| %>
+        <li><%= experiment.name %>: <%= experiment.errors.full_messages.to_sentence %></li>
+      <% end %>
+    </ul>
+    Cancel the overlapping campaign first, or pick different months.
+  </div>
+<% end %>
+
+<% if @enabled_facilities.zero? %>
+  <div class="alert alert-warning">
+    No UHCs are switched on, so nobody would be messaged. Set them up in <%= link_to "UHC settings", admin_sms_reminder_settings_path %>.
+  </div>
+<% end %>
+
+<% unless @creator.include_diabetes_only? %>
+  <div class="alert alert-info">
+    Patients with diabetes but no hypertension are <strong>not</strong> included: the messages are about blood pressure medicine and there is no diabetes version yet
+    (<code><%= @creator.message_keys.map { |k| FacilitySmsSetting.diabetes_message_key(k) }.join(", ") %></code>).
+  </div>
+<% end %>
+
+<div class="card mb-3">
+  <div class="card-header"><h5 class="mb-0">Campaigns to create</h5></div>
+  <div class="card-body">
+    <p><%= @creator.cadence_config[:label] %>. Up to <%= number_with_delimiter(@creator.max_patients_per_day) %> patients per day. <%= @enabled_facilities %> UHCs switched on.</p>
+    <ul class="mb-0">
+      <% @planned_experiments.each do |experiment| %>
+        <li><%= experiment.name %> (<%= experiment.start_time.to_date %> → <%= experiment.end_time.to_date %>)</li>
+      <% end %>
+    </ul>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header"><h5 class="mb-0">Dry run for <%= @preview[:date] %></h5></div>
+  <div class="card-body">
+    <div class="row mb-3">
+      <div class="col-md-4"><div class="stat-card"><div class="stat-value text-primary"><%= number_with_delimiter(@preview[:total_eligible]) %></div><div class="stat-label">Patients eligible today</div></div></div>
+      <div class="col-md-4"><div class="stat-card"><div class="stat-value text-info"><%= number_with_delimiter(@preview[:enrolled_after_cap]) %></div><div class="stat-label">Enrolled after daily cap</div></div></div>
+      <div class="col-md-4"><div class="stat-card"><div class="stat-value text-warning">~<%= number_with_delimiter(@preview[:enrolled_after_cap] * @preview[:messages_per_patient] * 30) %></div><div class="stat-label">Rough SMS per month (today's rate × <%= @preview[:messages_per_patient] %> SMS × 30 days)</div></div></div>
+    </div>
+    <% if @preview[:total_eligible] > @creator.max_patients_per_day %>
+      <div class="alert alert-warning">More patients are eligible than the daily cap. <%= number_with_delimiter(@preview[:total_eligible] - @creator.max_patients_per_day) %> would get no reminder today.</div>
+    <% end %>
+    <% if @preview[:by_facility].any? %>
+      <table class="table table-sm">
+        <thead><tr><th>District</th><th>UHC</th><th class="text-right">Patients eligible today</th></tr></thead>
+        <tbody>
+          <% @preview[:by_facility].each do |row| %>
+            <tr><td><%= row[:district] %></td><td><%= row[:facility] %></td><td class="text-right"><%= number_with_delimiter(row[:patients]) %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% else %>
+      <p class="text-muted mb-0">No patients are eligible today.</p>
+    <% end %>
+  </div>
+</div>
+
+<%= form_with scope: :campaign, url: admin_sms_campaigns_path, method: :post, local: true do |f| %>
+  <%= f.hidden_field :cadence, value: @creator.cadence %>
+  <%= f.hidden_field :start_month, value: @creator.start_month.strftime("%Y-%m") %>
+  <%= f.hidden_field :months, value: @creator.months %>
+  <%= f.hidden_field :max_patients_per_day, value: @creator.max_patients_per_day %>
+  <%= f.hidden_field :name_suffix, value: @creator.name_suffix %>
+  <%= f.submit "Create #{pluralize(@planned_experiments.size, "campaign")}", class: "btn btn-success", disabled: blocked.any?,
+        data: {confirm: "Create these campaigns? SMS will be sent to patients automatically from the first day of each month."} %>
+  <%= link_to "Change", new_admin_sms_campaign_path, class: "btn btn-link" %>
+<% end %>

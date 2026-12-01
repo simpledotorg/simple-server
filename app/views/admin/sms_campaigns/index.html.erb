@@ -1,0 +1,72 @@
+<div class="page-header">
+  <h1 class="page-title">SMS reminders</h1>
+  <p class="page-description">
+    Monthly SMS reminder campaigns. Patients are only messaged at UHCs switched on in
+    <%= link_to "UHC settings", admin_sms_reminder_settings_path %>.
+  </p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<div class="mb-3">
+  <%= link_to "New campaign", new_admin_sms_campaign_path, class: "btn btn-primary" %>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Patients</th>
+          <th>Dates</th>
+          <th>Status</th>
+          <th class="text-right">Enrolled</th>
+          <th class="text-right">Visited</th>
+          <th class="text-right">SMS sent</th>
+          <th class="text-right">SMS pending / cancelled</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if @experiments.empty? %>
+          <tr><td colspan="9" class="text-muted p-3">No campaigns yet.</td></tr>
+        <% end %>
+        <% @experiments.each do |experiment| %>
+          <%
+            memberships = ->(status) { @membership_counts.fetch([experiment.id, status], 0) }
+            notifications = ->(*statuses) { statuses.sum { |s| @notification_counts.fetch([experiment.id, s], 0) } }
+            status =
+              if experiment.discarded? then ["Cancelled", "secondary"]
+              elsif experiment.start_time > Time.current then ["Upcoming", "info"]
+              elsif experiment.end_time >= Time.current then ["Running", "success"]
+              else ["Finished", "light"]
+              end
+          %>
+          <tr class="<%= "text-muted" if experiment.discarded? %>">
+            <td>
+              <%= experiment.name %>
+              <% if experiment.uses_facility_sms_settings? %>
+                <span class="badge badge-light">UHC settings</span>
+              <% end %>
+            </td>
+            <td><%= experiment.experiment_type == "stale_patients" ? "Not visited recently" : "Missed visit" %></td>
+            <td class="text-nowrap"><%= experiment.start_time.to_date %> → <%= experiment.end_time.to_date %></td>
+            <td><span class="badge badge-<%= status.last %>"><%= status.first %></span></td>
+            <td class="text-right"><%= number_with_delimiter(%w[enrolled visited evicted].sum { |s| memberships.call(s) }) %></td>
+            <td class="text-right"><%= number_with_delimiter(memberships.call("visited")) %></td>
+            <td class="text-right"><%= number_with_delimiter(notifications.call("sent")) %></td>
+            <td class="text-right"><%= number_with_delimiter(notifications.call("pending", "scheduled")) %> / <%= number_with_delimiter(notifications.call("cancelled")) %></td>
+            <td class="text-right">
+              <% unless experiment.discarded? || experiment.end_time < Time.current - Experimentation::Experiment::MONITORING_BUFFER %>
+                <%= button_to "Cancel", cancel_admin_sms_campaign_path(experiment), method: :post,
+                      class: "btn btn-sm btn-outline-danger",
+                      data: {confirm: "Cancel #{experiment.name}? Pending SMS for this campaign will not be sent."} %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

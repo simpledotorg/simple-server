@@ -1,0 +1,93 @@
+<div class="page-header">
+  <h1 class="page-title">Review uploaded settings</h1>
+  <p class="page-description">Nothing has been saved yet. Check the highlighted rows, adjust if needed, then save.</p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<% matched = @import.matched_rows %>
+<% unmatched = @import.unmatched_rows %>
+<% review = matched.select(&:needs_review) %>
+<% changed = matched.select(&:changed?) %>
+<% not_in_sheet = @import.facilities_not_in_sheet %>
+<% not_in_sheet_enabled = not_in_sheet.select { |f| f.sms_setting && !f.sms_setting.audience_off? } %>
+
+<div class="row mb-3">
+  <div class="col-md-3"><div class="stat-card"><div class="stat-value text-primary"><%= matched.map { |r| r.facility.id }.uniq.size %></div><div class="stat-label">UHCs matched</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-value text-info"><%= changed.size %></div><div class="stat-label">Settings that will change</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-value text-warning"><%= review.size %></div><div class="stat-label">Need review</div></div></div>
+  <div class="col-md-3"><div class="stat-card"><div class="stat-value text-danger"><%= unmatched.size %></div><div class="stat-label">Rows not matched to a UHC</div></div></div>
+</div>
+
+<% if unmatched.any? %>
+  <div class="card mb-3 border-danger">
+    <div class="card-header"><h5 class="mb-0">Not matched — these rows will be ignored</h5></div>
+    <div class="card-body p-0">
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Sheet</th><th>Row</th><th>District</th><th>Upazila</th><th>In file</th><th>Proposed</th></tr></thead>
+        <tbody>
+          <% unmatched.each do |row| %>
+            <tr><td><%= row.sheet %></td><td><%= row.row_number %></td><td><%= row.district %></td><td><%= row.upazila %></td><td><%= row.sms_answer %></td><td><%= FacilitySmsSetting.audience_label(row.proposed_audience) %></td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+<% end %>
+
+<%= form_with url: bulk_update_admin_sms_reminder_settings_path, method: :patch, local: true do %>
+  <input type="hidden" name="source" value="upload">
+
+  <div class="card mb-3">
+    <div class="card-header"><h5 class="mb-0">Matched UHCs</h5></div>
+    <div class="card-body p-0">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>District</th>
+            <th>Upazila → UHC</th>
+            <th>Stock</th>
+            <th>In file</th>
+            <th>Remarks / notes</th>
+            <th>Now</th>
+            <th style="min-width: 240px">New setting</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% matched.sort_by { |r| [r.needs_review ? 0 : 1, r.changed? ? 0 : 1, r.district.to_s, r.upazila.to_s] }.uniq { |r| r.facility.id }.each do |row| %>
+            <tr class="<%= "table-warning" if row.needs_review %> <%= "table-info" if row.changed? && !row.needs_review %>">
+              <td><%= row.district %></td>
+              <td><%= row.upazila %> → <%= row.facility.name %></td>
+              <td><%= row.stock_status %></td>
+              <td><%= row.sms_answer %></td>
+              <td class="small">
+                <%= row.remarks %>
+                <% if row.needs_review %><div class="text-danger"><%= row.reason %></div><% end %>
+              </td>
+              <td class="small"><%= FacilitySmsSetting.audience_label(row.current_audience) %></td>
+              <td>
+                <%= render "admin/sms_reminder_settings/audience_select",
+                      name: "settings[#{row.facility.id}][audience]",
+                      selected: row.proposed_audience %>
+                <input type="hidden" name="settings[<%= row.facility.id %>][available_drugs]" value="<%= row.available_drugs %>">
+                <input type="hidden" name="settings[<%= row.facility.id %>][notes]" value="<%= [row.stock_status, row.remarks].compact.join(" — ") %>">
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <% if not_in_sheet.any? %>
+    <div class="form-check mb-3">
+      <input type="checkbox" class="form-check-input" name="turn_off_others" value="1" id="turn_off_others" checked>
+      <label class="form-check-label" for="turn_off_others">
+        Switch off UHCs that are not in this sheet (<%= not_in_sheet.size %> UHCs, <%= not_in_sheet_enabled.size %> currently on<% if not_in_sheet_enabled.any? %>: <%= not_in_sheet_enabled.first(10).map(&:name).join(", ") %><%= "…" if not_in_sheet_enabled.size > 10 %><% end %>)
+      </label>
+    </div>
+  <% end %>
+
+  <button type="submit" class="btn btn-success" data-confirm="Save these SMS settings? They apply from the next daily run.">Save settings</button>
+  <%= link_to "Upload a different file", upload_admin_sms_reminder_settings_path, class: "btn btn-link" %>
+<% end %>

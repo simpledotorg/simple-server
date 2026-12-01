@@ -122,6 +122,11 @@
             Move regions
           <% end %>
         <% end %>
+        <% if current_admin.power_user? && Flipper.enabled?(:sms_campaigns, current_admin) %>
+          <%= link_to (admin_sms_campaigns_path), class: "sub-nav-link #{active_controller?("admin/sms_campaigns", "admin/sms_reminder_settings")}", id: "sms-campaigns" do %>
+            SMS reminders
+          <% end %>
+        <% end %>
 
         <% if current_admin.power_user? %>
         <div class="nav-divider"></div>

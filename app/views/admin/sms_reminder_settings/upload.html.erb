@@ -1,0 +1,57 @@
+<div class="page-header">
+  <h1 class="page-title">Upload SMS reminder settings</h1>
+  <p class="page-description">
+    Download the template, fill in who should get SMS at each UHC, and upload it back.
+    You'll see every change before anything is saved.
+  </p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5>1. Download the template</h5>
+    <p class="mb-2">
+      It lists every UHC with its current setting. Open it in Excel or Google Sheets and only change the
+      <strong>Send SMS to</strong> column (and optionally <em>Drugs in stock</em> and <em>Notes</em>).
+      Don't change <em>Facility ID</em>: it is how rows are matched.
+    </p>
+    <%= link_to "Download template (.csv)", download_template_admin_sms_reminder_settings_path, class: "btn btn-outline-primary mb-3" %>
+
+    <table class="table table-sm table-bordered w-auto mb-0">
+      <thead><tr><th>Send SMS to</th><th>Who gets SMS</th></tr></thead>
+      <tbody>
+        <% FacilitySmsSetting::TEMPLATE_VALUES.each do |audience, value| %>
+          <tr><td><code><%= value %></code></td><td><%= FacilitySmsSetting.audience_label(audience) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h5>2. Upload the filled-in file</h5>
+    <%= form_with url: preview_upload_admin_sms_reminder_settings_path, method: :post, local: true, multipart: true do %>
+      <div class="form-group">
+        <input type="file" name="drug_stock_file" accept=".csv,.xlsx" class="form-control-file" required>
+        <small class="form-text text-muted">.csv or .xlsx, up to <%= Admin::SmsReminderSettingsController::MAX_FILE_SIZE / 1.megabyte %> MB.</small>
+      </div>
+      <button type="submit" class="btn btn-primary">Preview changes</button>
+    <% end %>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body small">
+    <h6>Also accepted: NHF's drug stock sheet</h6>
+    <p class="mb-1">NHF's "UHC-wise Drug Stock &amp; SMS Reminder Data Collection" .xlsx can be uploaded as it is. It is read like this:</p>
+    <ul class="mb-0">
+      <li>Every sheet with <em>District</em>, <em>Upazila</em> and <em>Can Send SMS Reminders</em> columns is read. Blank District cells take the value from the row above.</li>
+      <li><strong>Yes</strong> → all patients, unless the remarks say e.g. "only HTN".</li>
+      <li><strong>Partial</strong> → read from the remarks: "only HTN" → HTN only; "HTN &amp; HTN+DM" → HTN; "HTN &amp; DM" → All; "only DM" → DM. If the remarks don't say, the UHC is flagged for review and set to Off.</li>
+      <li><strong>No</strong>, blank, "Out of Stock", or listed under "Totally stockout UHCs" → Off.</li>
+      <li>UHCs are matched by district and upazila name, so spelling differences show up as unmatched rows.</li>
+    </ul>
+  </div>
+</div>

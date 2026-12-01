@@ -1,0 +1,6 @@
+<%# Locals: name, selected %>
+<select name="<%= name %>" class="form-control form-control-sm sms-audience-select">
+  <% FacilitySmsSetting::AUDIENCE_LABELS.each do |value, label| %>
+    <option value="<%= value %>" <%= "selected" if value == selected.to_s %>><%= label %></option>
+  <% end %>
+</select>
