@@ -8,10 +8,12 @@
 # Stale patients are deliberately not included (they were cancelled in Feb 2025 to
 # preserve SMS credit).
 #
+# Upazilas come from the ticket, cross-checked against NHF's "BHCI UHC-wise Drug
+# Stock & SMS Reminder Data Collection" sheet. Madan, Khaliajuri and Kendua were
+# listed under Sherpur in the ticket but are Netrokona upazilas (as in the sheet).
+#
 # PENDING NHF CONFIRMATION (not included below):
-#   - Netrokona: upazilas to be confirmed. Madan, Khaliajuri and Kendua were listed
-#     under Sherpur in the ticket but are Netrokona upazilas.
-#   - Meherpur: "Kalia" is in Narail district, not Meherpur.
+#   - Kalia: listed under Meherpur in the ticket, but it is in Narail district.
 class SetUpSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
   EXPERIMENTS_DATA = %w[Dec].map do |month|
     {
@@ -27,6 +29,7 @@ class SetUpSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
   APPROVED_UPAZILAS = {
     "Mymensingh" => ["Dhobaura", "Trishal", "Gaffargaon", "Phulpur"],
     "Sherpur" => ["Sherpur Sadar", "Nakla"],
+    "Netrokona" => ["Madan", "Khaliajuri", "Kendua"],
     "Jamalpur" => ["Sarishabari", "Madarganj", "Bakshiganj", "Islampur"],
     "Tangail" => ["Sakhipur", "Dhanbari", "Delduar", "Mirzapur", "Nagarpur", "Basail"],
     "Kishoreganj" => ["Mithamain", "Hossainpur", "Tarail", "Nikli", "Itna", "Karimganj"],
