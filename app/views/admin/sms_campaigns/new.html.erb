@@ -1,0 +1,58 @@
+<div class="page-header">
+  <h1 class="page-title">New SMS reminder campaign</h1>
+  <p class="page-description">
+    Creates one campaign per month. Only patients at UHCs switched on in
+    <%= link_to "UHC settings", admin_sms_reminder_settings_path %> are messaged, and only the patient groups chosen for each UHC.
+  </p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<% if @creator.errors.any? %>
+  <div class="alert alert-danger">
+    <ul class="mb-0">
+      <% @creator.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
+
+<div class="card">
+  <div class="card-body">
+    <%= form_with scope: :campaign, url: preview_admin_sms_campaigns_path, method: :post, local: true do |f| %>
+      <div class="form-group">
+        <label class="form-label-bold">Which patients?</label>
+        <% SmsReminders::CampaignCreator::CADENCES.each do |key, config| %>
+          <div class="form-check">
+            <%= f.radio_button :cadence, key, checked: (@creator.cadence || "missed_visit") == key, class: "form-check-input", id: "cadence_#{key}" %>
+            <label class="form-check-label" for="cadence_<%= key %>"><%= config[:label] %></label>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group col-md-3">
+          <%= f.label :start_month, "First month", class: "form-label-bold" %>
+          <%= f.month_field :start_month, value: @creator.start_month&.strftime("%Y-%m"), class: "form-control", required: true %>
+        </div>
+        <div class="form-group col-md-3">
+          <%= f.label :months, "Number of months", class: "form-label-bold" %>
+          <%= f.number_field :months, value: @creator.months, min: 1, max: SmsReminders::CampaignCreator::MAX_MONTHS, class: "form-control", required: true %>
+        </div>
+        <div class="form-group col-md-3">
+          <%= f.label :max_patients_per_day, "Max patients per day", class: "form-label-bold" %>
+          <%= f.number_field :max_patients_per_day, value: @creator.max_patients_per_day, min: 1, class: "form-control", required: true %>
+          <small class="form-text text-muted">Safety cap on SMS credit. Patients above it that day get no reminder.</small>
+        </div>
+        <div class="form-group col-md-3">
+          <%= f.label :name_suffix, "Label (optional)", class: "form-label-bold" %>
+          <%= f.text_field :name_suffix, value: @creator.name_suffix, placeholder: "e.g. NHF drug stock Jan", class: "form-control" %>
+        </div>
+      </div>
+
+      <%= f.submit "Preview", class: "btn btn-primary" %>
+      <%= link_to "Back", admin_sms_campaigns_path, class: "btn btn-link" %>
+    <% end %>
+  </div>
+</div>

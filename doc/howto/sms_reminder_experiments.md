@@ -1,5 +1,28 @@
 # Running SMS reminder experiments
 
+## Using the dashboard (Bangladesh)
+
+Power users can run campaigns without a data migration under **Admin → SMS reminders**
+(behind the `sms_campaigns` Flipper flag, enabled per user or globally in the Flipper UI).
+
+1. **Upload settings**: download the standard template (a CSV pre-filled with every UHC, its Facility ID and
+   current setting), fill in **Send SMS to** with `Off`, `All`, `HTN`, `HTN only` or `DM`, and upload it back
+   (.csv or .xlsx). Rows are matched on Facility ID. Review the highlighted rows, then save. Nothing changes until you save.
+   NHF's "UHC-wise Drug Stock & SMS Reminder Data Collection" `.xlsx` is also accepted as-is; its Yes/No/Partial
+   answers and remarks are turned into proposed settings, matched on district and upazila names.
+2. **UHC settings**: adjust any UHC by hand. UHCs without a setting are Off.
+3. **Campaigns → New campaign**: choose missed-visit or stale patients, the months and the daily cap.
+   The preview shows a dry run of today's eligible patients per UHC. Creating it makes one experiment per month
+   with the `{"facility_sms_settings" => {...}}` filter, which the daily `experiments:conduct_daily` cron then runs.
+
+Notes:
+- Settings are read every day. A UHC switched to Off stops new enrolments, and its enrolled patients are evicted
+  (reason `facility_sms_disabled`) so their pending SMS are cancelled.
+- Patients with diabetes but no hypertension are only included once every message in the campaign has a
+  `<key>_diabetes` translation (e.g. `notifications.set03.free_diabetes` in `config/locales/notifications/bn_BD.yml`),
+  because the existing messages are about blood pressure medicine.
+- Only one campaign of each type can run at a time, so cancel an overlapping campaign before creating a new one.
+
 ## Prerequisites
 To start an SMS experiment you'll need to gather information about the following:
 

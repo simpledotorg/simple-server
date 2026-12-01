@@ -31,7 +31,7 @@ module Experimentation
     # Returns patients who are eligible for enrollment. These should be
     # filtered further by individual notification experiments based on their criteria.
     def self.eligible_patients(filters = {})
-      Patient.with_hypertension
+      base_patients(filters)
         .contactable
         .joins(:assigned_facility)
         .where_current_age(">=", 18)
@@ -44,6 +44,20 @@ module Experimentation
                                              Time.current, MONITORING_BUFFER.ago
                                            ).select(:patient_id))
         .then { |patients| filter_patients(patients, filters) }
+    end
+
+    # Hypertensive patients by default. Campaigns that opt in with the
+    # "facility_sms_settings" filter instead pick patients per facility, based on
+    # each facility's FacilitySmsSetting audience (HTN / DM / both / off).
+    def self.base_patients(filters)
+      settings = filters.is_a?(Hash) ? filters["facility_sms_settings"] : nil
+      return Patient.with_hypertension unless settings.is_a?(Hash)
+
+      Patient
+        .joins(:medical_history)
+        .joins("INNER JOIN facility_sms_settings ON facility_sms_settings.facility_id = patients.assigned_facility_id AND facility_sms_settings.deleted_at IS NULL")
+        .where(FacilitySmsSetting.audience_condition_sql(include_diabetes_only: settings["include_diabetes_only"] == true))
+        .distinct
     end
 
     # Filters are based on AND condition, not OR.
@@ -155,6 +169,8 @@ module Experimentation
         treatment_group_memberships.status_enrolled
           .where(patient_id: Patient.with_discarded.discarded)
           .evict(reason: "patient_soft_deleted")
+
+        evict_patients_at_disabled_facilities if uses_facility_sms_settings?
 
         cancel_evicted_notifications
       end
@@ -332,6 +348,29 @@ module Experimentation
         .cancel
     end
 
+    # A facility switched to "off" (e.g. drugs ran out) stops its pending reminders.
+    def evict_patients_at_disabled_facilities
+      treatment_group_memberships.status_enrolled
+        .joins(:patient)
+        .joins("LEFT OUTER JOIN facility_sms_settings ON facility_sms_settings.facility_id = patients.assigned_facility_id AND facility_sms_settings.deleted_at IS NULL")
+        .where("facility_sms_settings.id IS NULL OR facility_sms_settings.audience = ?", FacilitySmsSetting::AUDIENCES[:off])
+        .evict(reason: "facility_sms_disabled")
+    end
+
+    # Patients with diabetes but no hypertension get the "<key>_diabetes" message,
+    # since the default messages are about blood pressure medicine. They are only
+    # enrolled when that variant exists (see FacilitySmsSetting.audience_condition_sql).
+    def message_for(membership)
+      return membership.message unless include_diabetes_only_patients?
+
+      medical_history = MedicalHistory.find_by(patient_id: membership.patient_id)
+      if FacilitySmsSetting.diabetes_only?(medical_history)
+        FacilitySmsSetting.diabetes_message_key(membership.message)
+      else
+        membership.message
+      end
+    end
+
     def schedule_notification(membership, reminder_template_id, date)
       Notification.where(
         experiment: self,
@@ -340,7 +379,7 @@ module Experimentation
       ).exists? ||
         Notification.create!(
           experiment: self,
-          message: membership.message,
+          message: message_for(membership),
           patient_id: membership.patient_id,
           purpose: :experimental_appointment_reminder,
           remind_on: date,

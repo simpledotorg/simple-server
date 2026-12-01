@@ -1,0 +1,11 @@
+<ul class="nav nav-tabs mb-4">
+  <li class="nav-item">
+    <%= link_to "Campaigns", admin_sms_campaigns_path, class: "nav-link #{"active" if controller_name == "sms_campaigns"}" %>
+  </li>
+  <li class="nav-item">
+    <%= link_to "UHC settings", admin_sms_reminder_settings_path, class: "nav-link #{"active" if controller_name == "sms_reminder_settings" && action_name == "index"}" %>
+  </li>
+  <li class="nav-item">
+    <%= link_to "Upload settings", upload_admin_sms_reminder_settings_path, class: "nav-link #{"active" if controller_name == "sms_reminder_settings" && action_name != "index"}" %>
+  </li>
+</ul>

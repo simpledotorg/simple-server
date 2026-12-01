@@ -1,0 +1,87 @@
+<div class="page-header">
+  <h1 class="page-title">SMS reminders — UHC settings</h1>
+  <p class="page-description">
+    Choose which patients get SMS reminders at each UHC. UHCs set to "Off" (or never set) get no SMS.
+    Changes apply to new enrolments from the next daily run; patients already enrolled at a UHC switched to "Off" have their pending SMS cancelled.
+  </p>
+</div>
+
+<%= render "admin/sms_campaigns/tabs" %>
+
+<div class="mb-3">
+  <% FacilitySmsSetting::AUDIENCE_LABELS.each do |value, label| %>
+    <span class="badge badge-<%= value == "off" ? "secondary" : "success" %> mr-2 p-2">
+      <%= label %>: <%= number_with_delimiter(@audience_counts.fetch(value, 0)) %>
+    </span>
+  <% end %>
+</div>
+
+<%= form_with url: admin_sms_reminder_settings_path, method: :get, local: true, class: "form-inline mb-3" do %>
+  <select name="district" class="form-control mr-2">
+    <option value="">All districts</option>
+    <% @districts.each do |district| %>
+      <option value="<%= district %>" <%= "selected" if district == @district %>><%= district %></option>
+    <% end %>
+  </select>
+  <select name="audience" class="form-control mr-2">
+    <option value="">Any setting</option>
+    <% FacilitySmsSetting::AUDIENCE_LABELS.each do |value, label| %>
+      <option value="<%= value %>" <%= "selected" if value == @audience %>><%= label %></option>
+    <% end %>
+  </select>
+  <button type="submit" class="btn btn-outline-primary">Filter</button>
+<% end %>
+
+<%= form_with url: bulk_update_admin_sms_reminder_settings_path, method: :patch, local: true do %>
+  <input type="hidden" name="source" value="manual">
+  <div class="card">
+    <div class="card-body p-0">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>District</th>
+            <th>Upazila</th>
+            <th>UHC</th>
+            <th style="min-width: 240px">Send SMS to</th>
+            <th>Drugs in stock</th>
+            <th>Notes</th>
+            <th>Last changed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if @facilities.empty? %>
+            <tr><td colspan="7" class="text-muted p-3">No UHCs match.</td></tr>
+          <% end %>
+          <% @facilities.each do |facility| %>
+            <% setting = facility.sms_setting %>
+            <tr>
+              <td><%= facility.district %></td>
+              <td><%= facility.zone %></td>
+              <td><%= facility.name %></td>
+              <td>
+                <%= render "admin/sms_reminder_settings/audience_select",
+                      name: "settings[#{facility.id}][audience]",
+                      selected: setting&.audience || "off" %>
+              </td>
+              <td>
+                <input type="text" name="settings[<%= facility.id %>][available_drugs]" value="<%= setting&.available_drugs %>" class="form-control form-control-sm">
+              </td>
+              <td class="small text-muted"><%= setting&.notes %></td>
+              <td class="small text-muted text-nowrap">
+                <% if setting %>
+                  <%= setting.updated_at.to_date %><br>
+                  <%= setting.updated_by_user&.full_name %> (<%= setting.source %>)
+                <% else %>
+                  never
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="mt-3">
+    <button type="submit" class="btn btn-primary" <%= "disabled" if @facilities.empty? %>>Save changes</button>
+  </div>
+<% end %>

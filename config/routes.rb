@@ -312,6 +312,21 @@ Rails.application.routes.draw do
 
     resources :error_traces, only: [:index, :create]
 
+    # SMS reminder campaigns (power users, behind the :sms_campaigns flag)
+    resources :sms_reminder_settings, only: [:index] do
+      collection do
+        patch :bulk_update
+        get :upload
+        get :download_template
+        post :preview_upload
+      end
+    end
+
+    resources :sms_campaigns, only: [:index, :new, :create] do
+      collection { post :preview }
+      member { post :cancel }
+    end
+
     authenticate :email_authentication, ->(a) { a.user.power_user? } do
       scope :cphc_migration do
         get "/", to: "cphc_migration#index", as: "cphc_migration"

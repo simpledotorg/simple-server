@@ -70,5 +70,9 @@ RSpec.configure do |config|
 
   config.after :each do
     Warden.test_reset!
+    # Factories use Faker's unique generators; each example's records are rolled
+    # back, so uniqueness only matters within an example. Without this the word
+    # pool runs out when many experiment specs run in one process.
+    Faker::UniqueGenerator.clear
   end
 end

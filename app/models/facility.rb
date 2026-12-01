@@ -60,6 +60,7 @@ class Facility < ApplicationRecord
 
   has_many :cphc_facility_mappings
   has_one :cphc_facility
+  has_one :sms_setting, class_name: "FacilitySmsSetting", dependent: :destroy
   has_many :cphc_migration_error_logs
   has_many :cphc_migration_audit_logs
 

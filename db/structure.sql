@@ -3023,6 +3023,24 @@ CREATE TABLE public.facility_groups (
 
 
 --
+-- Name: facility_sms_settings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.facility_sms_settings (
+    id uuid DEFAULT public.gen_random_uuid() NOT NULL,
+    facility_id uuid NOT NULL,
+    audience character varying DEFAULT 'off'::character varying NOT NULL,
+    available_drugs text,
+    notes text,
+    source character varying DEFAULT 'manual'::character varying NOT NULL,
+    updated_by_user_id uuid,
+    deleted_at timestamp without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
 -- Name: flipper_features; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -7197,6 +7215,14 @@ ALTER TABLE ONLY public.facility_groups
 
 
 --
+-- Name: facility_sms_settings facility_sms_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.facility_sms_settings
+    ADD CONSTRAINT facility_sms_settings_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: flipper_features flipper_features_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -8082,6 +8108,27 @@ CREATE INDEX index_facility_groups_on_protocol_id ON public.facility_groups USIN
 --
 
 CREATE UNIQUE INDEX index_facility_groups_on_slug ON public.facility_groups USING btree (slug);
+
+
+--
+-- Name: index_facility_sms_settings_on_deleted_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_facility_sms_settings_on_deleted_at ON public.facility_sms_settings USING btree (deleted_at);
+
+
+--
+-- Name: index_facility_sms_settings_on_facility_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_facility_sms_settings_on_facility_id ON public.facility_sms_settings USING btree (facility_id);
+
+
+--
+-- Name: index_facility_sms_settings_on_updated_by_user_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_facility_sms_settings_on_updated_by_user_id ON public.facility_sms_settings USING btree (updated_by_user_id);
 
 
 --
@@ -9367,6 +9414,14 @@ ALTER TABLE ONLY public.accesses
 
 
 --
+-- Name: facility_sms_settings fk_rails_e5cf54e0d6; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.facility_sms_settings
+    ADD CONSTRAINT fk_rails_e5cf54e0d6 FOREIGN KEY (updated_by_user_id) REFERENCES public.users(id);
+
+
+--
 -- Name: notifications fk_rails_e966d86b08; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -9388,6 +9443,14 @@ ALTER TABLE ONLY public.oauth_access_tokens
 
 ALTER TABLE ONLY public.dr_rai_targets
     ADD CONSTRAINT fk_rails_f0398a9ae0 FOREIGN KEY (dr_rai_indicators_id) REFERENCES public.dr_rai_indicators(id);
+
+
+--
+-- Name: facility_sms_settings fk_rails_f5c46462a6; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.facility_sms_settings
+    ADD CONSTRAINT fk_rails_f5c46462a6 FOREIGN KEY (facility_id) REFERENCES public.facilities(id);
 
 
 --
@@ -9611,6 +9674,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261014000000'),
 ('20261026052127'),
 ('20261102103717'),
-('20261116072550');
+('20261116072550'),
+('20261201120000');
 
 

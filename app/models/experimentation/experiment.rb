@@ -36,6 +36,16 @@ module Experimentation
       logger.info "Cancelled experiment #{name}."
     end
 
+    # Campaigns created from the dashboard target facilities and patient groups
+    # using FacilitySmsSetting instead of a fixed facility list.
+    def uses_facility_sms_settings?
+      filters.is_a?(Hash) && filters["facility_sms_settings"].is_a?(Hash)
+    end
+
+    def include_diabetes_only_patients?
+      uses_facility_sms_settings? && filters.dig("facility_sms_settings", "include_diabetes_only") == true
+    end
+
     private
 
     def one_active_experiment_per_type
@@ -61,8 +71,12 @@ module Experimentation
       mutually_exclusive_filters(filters["blocks"])
       mutually_exclusive_filters(filters["facilities"])
 
-      if (filters.keys - %w[states blocks facilities]).present?
+      if (filters.keys - %w[states blocks facilities facility_sms_settings]).present?
         errors.add(:filters, "unsupported filters present")
+      end
+
+      if filters.key?("facility_sms_settings") && !filters["facility_sms_settings"].is_a?(Hash)
+        errors.add(:filters, "facility_sms_settings must be a hash")
       end
     end
 
