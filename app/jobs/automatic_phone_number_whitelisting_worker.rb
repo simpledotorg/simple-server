@@ -8,10 +8,10 @@ class AutomaticPhoneNumberWhitelistingWorker
     threshold: {limit: ENV["EXOTEL_API_RATE_LIMIT_PER_MINUTE"].to_i || 250, period: 1.minute}
   )
 
-  def perform(patient_phone_number_ids, virtual_number, sid, token)
+  def perform(patient_phone_number_ids, virtual_number)
     patient_phone_numbers = PatientPhoneNumber.where(id: patient_phone_number_ids).includes(:exotel_phone_number_detail)
     numbers = patient_phone_numbers.pluck(:number)
-    ExotelAPIService.new(sid, token)
+    ExotelAPIService.new(ENV.fetch("EXOTEL_SID"), ENV.fetch("EXOTEL_TOKEN"))
       .whitelist_phone_numbers(virtual_number, numbers)
 
     time = Time.current

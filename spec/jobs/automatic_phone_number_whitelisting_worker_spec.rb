@@ -10,8 +10,8 @@ RSpec.describe AutomaticPhoneNumberWhitelistingWorker, type: :job do
       Number: phones_numbers_need_whitelisting.map(&:number).join(",")
     }
   end
-  let(:account_sid) { Faker::Internet.user_name }
-  let(:token) { SecureRandom.base64 }
+  let(:account_sid) { ENV.fetch("EXOTEL_SID") }
+  let(:token) { ENV.fetch("EXOTEL_TOKEN") }
   let(:request_url) { URI.parse("https://api.exotel.com/v1/Accounts/#{account_sid}/CustomerWhitelist.json") }
   let(:virtual_number) { Faker::PhoneNumber.phone_number }
   let!(:auth_token) { Base64.strict_encode64([account_sid, token].join(":")) }
@@ -35,7 +35,7 @@ RSpec.describe AutomaticPhoneNumberWhitelistingWorker, type: :job do
   describe "perform_async" do
     it "queues the job on the low" do
       expect {
-        AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number, account_sid, token)
+        AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number)
       }.to change(Sidekiq::Queues["low"], :size).by(1)
       AutomaticPhoneNumberWhitelistingWorker.drain
     end
@@ -45,7 +45,7 @@ RSpec.describe AutomaticPhoneNumberWhitelistingWorker, type: :job do
     it "calls the exotel whitelist api in batches for all phone numbers that require whitelisting" do
       Flipper.enable(:exotel_whitelist_api)
 
-      AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number, account_sid, token)
+      AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number)
       AutomaticPhoneNumberWhitelistingWorker.drain
       expect(stub).to have_been_requested
 
@@ -53,14 +53,14 @@ RSpec.describe AutomaticPhoneNumberWhitelistingWorker, type: :job do
     end
 
     it "does not call the exotel whitelist api when feature flag is disabled" do
-      AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number, account_sid, token)
+      AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number)
       AutomaticPhoneNumberWhitelistingWorker.drain
       expect(stub).not_to have_been_requested
     end
 
     it "updates the whitelist_requested_at for all the patient phone numbers" do
       Timecop.freeze do
-        AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number, account_sid, token)
+        AutomaticPhoneNumberWhitelistingWorker.perform_async(phones_numbers_need_whitelisting.map(&:id), virtual_number)
         AutomaticPhoneNumberWhitelistingWorker.drain
         phones_numbers_need_whitelisting.each do |phone_number|
           expect(phone_number.exotel_phone_number_detail.whitelist_requested_at.to_i).to eq(Time.current.to_i)
