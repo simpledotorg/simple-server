@@ -26,18 +26,18 @@ class OneOff::CphcEnrollment::Service
   end
 
   def call
-    logger.info "Enrolling Patient", {id: patient.id, full_name: patient.full_name}
+    logger.info "Enrolling Patient", {id: patient.id}
     enroll_patient
     patient.encounters.each do |encounter|
       add_encounter(encounter)
     end
-    logger.info "Finished Syncing patient", {id: patient.id, full_name: patient.full_name}
+    logger.info "Finished Syncing patient", {id: patient.id}
   end
 
   def enroll_patient
     log = CphcMigrationAuditLog.find_by(cphc_migratable: patient)
     if log.present?
-      logger.error "Patient already migrated to CPHC", patient
+      logger.error "Patient already migrated to CPHC", {id: patient.id}
       @individual_id = log.metadata["individual_id"]
       return
     end
@@ -63,7 +63,7 @@ class OneOff::CphcEnrollment::Service
     log = CphcMigrationAuditLog.find_by(cphc_migratable: encounter)
 
     if log.present?
-      logger.error "Encounter already migrated to CPHC", encounter
+      logger.error "Encounter already migrated to CPHC", {id: encounter.id}
       @hypertension_examination_id = log.metadata["hypertension_examination_id"]
       @diabetes_examination_id = log.metadata["diabetes_examination_id"]
     end
@@ -109,7 +109,7 @@ class OneOff::CphcEnrollment::Service
     log = CphcMigrationAuditLog.find_by(cphc_migratable: blood_pressure)
 
     if log.present?
-      logger.error "Blood pressure already migrated to CPHC", blood_pressure
+      logger.error "Blood pressure already migrated to CPHC", {id: blood_pressure.id}
       return
     end
 
@@ -193,7 +193,7 @@ class OneOff::CphcEnrollment::Service
     log = CphcMigrationAuditLog.find_by(cphc_migratable: blood_sugar)
 
     if log.present?
-      logger.error "Blood pressure already migrated to CPHC", blood_sugar
+      logger.error "Blood sugar already migrated to CPHC", {id: blood_sugar.id}
       return
     end
 
