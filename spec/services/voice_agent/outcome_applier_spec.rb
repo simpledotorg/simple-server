@@ -72,7 +72,7 @@ RSpec.describe VoiceAgent::OutcomeApplier do
     end
 
     it "treats a removal suggestion as remind_to_call_later" do
-      apply(confidence: "low", outcome: "removal_suggested", suggested_remove_reason: "dead")
+      apply(confidence: "low", outcome: "remove_from_overdue_list", suggested_remove_reason: "dead")
 
       expect(appointment.reload).to be_scheduled
       expect(appointment.call_results.last.result_type).to eq("remind_to_call_later")
@@ -82,13 +82,33 @@ RSpec.describe VoiceAgent::OutcomeApplier do
 
   context "when the voice agent suggests removing the patient" do
     it "stores the suggestion without touching the appointment" do
-      apply(outcome: "removal_suggested", suggested_remove_reason: "dead")
+      apply(outcome: "remove_from_overdue_list", disposition: "deceased", suggested_remove_reason: "dead")
 
-      expect(detail.reload.suggested_remove_reason).to eq("dead")
+      expect(detail.reload).to have_attributes(
+        outcome: "removal_suggested",
+        disposition: "deceased",
+        suggested_remove_reason: "dead"
+      )
       expect(VoiceCallDetail.pending_review).to include(detail)
       expect(appointment.reload).to be_scheduled
       expect(appointment.call_results).to be_empty
       expect(appointment.patient.reload.status).not_to eq("dead")
+    end
+
+    it "stores Simple's name for the remove reason" do
+      apply(outcome: "remove_from_overdue_list", suggested_remove_reason: "moved_to_private_practitioner")
+
+      expect(detail.reload.suggested_remove_reason).to eq("moved_to_private")
+    end
+  end
+
+  context "when the patient clearly refused" do
+    it "snoozes the appointment and queues the refusal for review" do
+      apply(outcome: "remind_to_call_later", disposition: "not_coming", suggested_remove_reason: "refused_to_come_back")
+
+      expect(appointment.reload.remind_on).to eq(7.days.from_now.to_date)
+      expect(appointment.call_results.last.result_type).to eq("remind_to_call_later")
+      expect(VoiceCallDetail.pending_review).to include(detail)
     end
   end
 

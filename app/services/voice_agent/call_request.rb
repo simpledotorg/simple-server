@@ -6,6 +6,12 @@ class VoiceAgent::CallRequest
   DEFAULT_CALLING_WINDOW_END = "17:00"
   DEFAULT_MAX_TRIES = 3
   STOCK_REPORT_LOOKBACK_MONTHS = 2
+  # Facility locales the voice agent can hold a conversation in, and the language code it expects.
+  SUPPORTED_LANGUAGES = {
+    "bn-BD" => "bn-BD",
+    "bn" => "bn-BD",
+    "en" => "en"
+  }
 
   def initialize(notification)
     @notification = notification
@@ -17,19 +23,19 @@ class VoiceAgent::CallRequest
     Digest::UUID.uuid_v5(CALL_REQUEST_ID_NAMESPACE, notification.id)
   end
 
+  # The call request described in section 5 of the RTSL Voice Agent API guide.
   def payload
     {
       call_request_id: call_request_id,
-      country: CountryConfig.current[:abbreviation],
       phone_number: phone_number,
-      language: facility.locale,
+      language: language,
       patient_name: patient.full_name,
       facility_name: facility.short_name,
       appointment_date: appointment.scheduled_date.iso8601,
-      bp_control_status: bp_control_status,
+      controlled_status: controlled_status,
       medicines_in_stock: medicines_in_stock,
       calling_window: calling_window,
-      tries: ENV.fetch("VOICE_AGENT_MAX_TRIES", DEFAULT_MAX_TRIES).to_i,
+      max_tries: ENV.fetch("VOICE_AGENT_MAX_TRIES", DEFAULT_MAX_TRIES).to_i,
       callback_url: callback_url
     }.compact
   end
@@ -54,8 +60,19 @@ class VoiceAgent::CallRequest
     patient.latest_mobile_number || raise(Messaging::MissingReferenceError.new("Patient has no mobile number"))
   end
 
+  # The voice agent speaks Bangla and English only. Calling in the wrong language is worse
+  # than not calling, so the request is rejected and the notification cancelled.
+  def language
+    SUPPORTED_LANGUAGES.fetch(facility.locale) do
+      raise Messaging::VoiceAgent::Error.new(
+        "Facility locale #{facility.locale} is not supported by the voice agent",
+        reason: :invalid_request
+      )
+    end
+  end
+
   # Omitted when the patient has no BP, so the agent does not talk about control it can't know.
-  def bp_control_status
+  def controlled_status
     blood_pressure = patient.latest_blood_pressure
     return unless blood_pressure
 

@@ -55,17 +55,37 @@ RSpec.describe VoiceCallDetail, type: :model do
     end
   end
 
+  describe "#patient" do
+    it "returns the patient the call was requested for" do
+      detail = create(:voice_call_detail, :with_communication)
+
+      expect(detail.patient).to eq(detail.communication.notification.patient)
+    end
+  end
+
   describe ".pending_review" do
-    it "returns confident, unresolved removal suggestions" do
-      pending = create(:voice_call_detail, status: "completed", outcome: "removal_suggested",
+    it "returns confident, unresolved removal suggestions, including refusals" do
+      removal = create(:voice_call_detail, status: "completed", outcome: "removal_suggested",
         suggested_remove_reason: "moved", confidence: "high")
+      refusal = create(:voice_call_detail, status: "completed", outcome: "remind_to_call_later",
+        suggested_remove_reason: "refused_to_come_back", confidence: "high")
       create(:voice_call_detail, status: "completed", outcome: "removal_suggested",
         suggested_remove_reason: "moved", confidence: "high", resolved_at: Time.current)
       create(:voice_call_detail, status: "completed", outcome: "removal_suggested",
         suggested_remove_reason: "moved", confidence: "low")
       create(:voice_call_detail, status: "completed", outcome: "agreed_to_visit", confidence: "high")
 
-      expect(described_class.pending_review).to contain_exactly(pending)
+      expect(described_class.pending_review).to contain_exactly(removal, refusal)
+    end
+  end
+
+  describe ".visit_unreported" do
+    it "returns calls with a result whose visit has not been reported" do
+      unreported = create(:voice_call_detail, status: "completed")
+      create(:voice_call_detail, status: "completed", visit_reported_at: Time.current)
+      create(:voice_call_detail, status: "requested")
+
+      expect(described_class.visit_unreported).to contain_exactly(unreported)
     end
   end
 end

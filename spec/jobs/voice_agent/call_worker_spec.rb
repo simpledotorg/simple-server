@@ -50,6 +50,30 @@ RSpec.describe VoiceAgent::CallWorker do
     expect(notification.reload).to be_status_cancelled
   end
 
+  describe "when the voice agent rate-limits the request" do
+    let(:rate_limited) { Messaging::VoiceAgent::Error.new("call limit", reason: :rate_limited, retry_after: 3600) }
+
+    before do
+      allow(Messaging::VoiceAgent::Call).to receive(:send_message).and_raise(rate_limited)
+      allow(described_class).to receive(:perform_in)
+    end
+
+    it "retries when the voice agent allows the next call" do
+      described_class.new.perform(notification.id)
+
+      expect(described_class).to have_received(:perform_in)
+        .with(be_between(3600, 3600 + described_class::RATE_LIMIT_JITTER_SECONDS), notification.id, 1)
+      expect(notification.reload).to be_status_scheduled
+    end
+
+    it "cancels the notification after too many rate-limited attempts" do
+      described_class.new.perform(notification.id, described_class::MAX_RATE_LIMITED_RETRIES)
+
+      expect(described_class).not_to have_received(:perform_in)
+      expect(notification.reload).to be_status_cancelled
+    end
+  end
+
   it "re-raises other voice agent errors so Sidekiq retries" do
     allow(Messaging::VoiceAgent::Call).to receive(:send_message)
       .and_raise(Messaging::VoiceAgent::Error.new("unavailable", reason: :server_error))

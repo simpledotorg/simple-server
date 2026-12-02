@@ -3,7 +3,14 @@ class VoiceAgent::CallWorker
 
   sidekiq_options queue: :default
 
-  def perform(notification_id)
+  # The voice agent limits how often a client may start a call (one every 3 hours per key
+  # during the pilot). A rate-limited request is retried when the agent allows it, up to
+  # this many times, after which the notification is cancelled.
+  MAX_RATE_LIMITED_RETRIES = 24
+  # Spreads out retries for notifications that were rate-limited at the same time.
+  RATE_LIMIT_JITTER_SECONDS = 10.minutes.to_i
+
+  def perform(notification_id, rate_limited_retries = 0)
     notification = Notification.find(notification_id)
     return unless notification.status_scheduled?
 
@@ -13,12 +20,27 @@ class VoiceAgent::CallWorker
   rescue Messaging::MissingReferenceError => error
     cancel(notification, error.message, :no_reference)
   rescue Messaging::VoiceAgent::Error => error
-    raise error unless error.reason == :invalid_request
-
-    cancel(notification, error.message, :invalid_request)
+    case error.reason
+    when :invalid_request
+      cancel(notification, error.message, :invalid_request)
+    when :rate_limited
+      retry_later(notification, error, rate_limited_retries)
+    else
+      raise error
+    end
   end
 
   private
+
+  def retry_later(notification, error, rate_limited_retries)
+    if rate_limited_retries >= MAX_RATE_LIMITED_RETRIES
+      return cancel(notification, error.message, :rate_limited)
+    end
+
+    Metrics.increment("voice_calls_rate_limited")
+    delay = error.retry_after.to_i + rand(RATE_LIMIT_JITTER_SECONDS)
+    self.class.perform_in(delay, notification.id, rate_limited_retries + 1)
+  end
 
   def cancel(notification, message, reason)
     notification.status_cancelled!

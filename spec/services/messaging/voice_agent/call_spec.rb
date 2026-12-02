@@ -1,7 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Messaging::VoiceAgent::Call do
-  let(:appointment) { create(:appointment, scheduled_date: 10.days.ago) }
+  let(:facility) { create(:facility, country: "Bangladesh") }
+  let(:appointment) { create(:appointment, facility: facility, scheduled_date: 10.days.ago) }
   let(:notification) do
     create(:notification,
       subject: appointment,
@@ -9,7 +10,7 @@ RSpec.describe Messaging::VoiceAgent::Call do
       purpose: "overdue_voice_call",
       status: "scheduled")
   end
-  let(:mock_api) { instance_double(Messaging::VoiceAgent::Api, create_call: nil) }
+  let(:mock_api) { instance_double(Messaging::VoiceAgent::Api, create_call_request: {"status" => "queued"}) }
 
   before { allow(Messaging::VoiceAgent::Api).to receive(:new).and_return(mock_api) }
 
@@ -23,7 +24,7 @@ RSpec.describe Messaging::VoiceAgent::Call do
 
       described_class.send_message(notification: notification)
 
-      expect(mock_api).to have_received(:create_call).with(expected_payload)
+      expect(mock_api).to have_received(:create_call_request).with(expected_payload)
     end
 
     it "creates a voice call detail and communication keyed by the call request id" do
@@ -41,8 +42,21 @@ RSpec.describe Messaging::VoiceAgent::Call do
       expect(notification.reload).to be_status_sent
     end
 
+    it "logs the voice agent's warnings when it queues a call it cannot dial yet" do
+      allow(mock_api).to receive(:create_call_request)
+        .and_return({"status" => "queued", "warnings" => ["outside the calling window"]})
+      allow(Rails.logger).to receive(:info)
+
+      described_class.send_message(notification: notification)
+
+      expect(Rails.logger).to have_received(:info).with(hash_including(
+        msg: "voice_call_request_warnings",
+        warnings: ["outside the calling window"]
+      ))
+    end
+
     it "does not create a communication when the voice agent rejects the request" do
-      allow(mock_api).to receive(:create_call).and_raise(Messaging::VoiceAgent::Error.new("boom"))
+      allow(mock_api).to receive(:create_call_request).and_raise(Messaging::VoiceAgent::Error.new("boom"))
 
       expect { described_class.send_message(notification: notification) }
         .to raise_error(Messaging::VoiceAgent::Error)

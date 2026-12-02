@@ -6646,7 +6646,11 @@ CREATE TABLE public.voice_call_details (
     resolved_at timestamp without time zone,
     deleted_at timestamp without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    voice_agent_call_id character varying,
+    disposition character varying,
+    reason text,
+    visit_reported_at timestamp without time zone
 );
 
 
@@ -9548,6 +9552,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20260528053923'),
 ('20260610061836'),
 ('20260929000000'),
-('20261013000000');
+('20261013000000'),
+('20261202000000');
 
 

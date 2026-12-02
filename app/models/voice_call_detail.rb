@@ -29,7 +29,12 @@ class VoiceCallDetail < DeliveryDetail
   validates :status, presence: true
 
   scope :in_progress, -> { status_requested }
-  scope :pending_review, -> { status_completed.outcome_removal_suggested.confidence_high.where(resolved_at: nil) }
+  # Confident suggestions to remove the patient, including clear refusals, which the voice
+  # agent reports as remind_to_call_later with refused_to_come_back.
+  scope :pending_review, -> {
+    status_completed.confidence_high.where.not(suggested_remove_reason: nil).where(resolved_at: nil)
+  }
+  scope :visit_unreported, -> { where.not(status: :requested).where(visit_reported_at: nil) }
 
   def successful?
     status_completed?
@@ -49,6 +54,10 @@ class VoiceCallDetail < DeliveryDetail
 
   def appointment
     communication&.notification&.subject
+  end
+
+  def patient
+    communication&.notification&.patient
   end
 
   def self.create_with_communication!(call_request_id:)

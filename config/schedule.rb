@@ -72,6 +72,11 @@ every :day, at: local("08:00 am"), roles: [:cron] do
   runner "VoiceCallSchedulerJob.perform_later"
 end
 
+every :day, at: local("09:00 pm"), roles: [:cron] do
+  runner "VoiceAgent::ReconcileCallRequestsJob.perform_later"
+  runner "VoiceAgent::ReportVisitsJob.perform_later"
+end
+
 every :day, at: local("11:00 pm"), roles: [:cron] do
   runner "Messaging::Bsnl::Sms.get_message_statuses"
 end

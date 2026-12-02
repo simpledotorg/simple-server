@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe VoiceAgent::CallRequest do
-  let(:facility) { create(:facility) }
+  let(:facility) { create(:facility, country: "Bangladesh") }
   let(:patient) { create(:patient, full_name: "Zulhas Mia", assigned_facility: facility) }
   let(:appointment) { create(:appointment, patient: patient, facility: facility, scheduled_date: Date.new(2026, 9, 14)) }
   let(:notification) do
@@ -27,14 +27,23 @@ RSpec.describe VoiceAgent::CallRequest do
 
       expect(payload).to include(
         call_request_id: call_request.call_request_id,
-        country: CountryConfig.current[:abbreviation],
         phone_number: patient.latest_mobile_number,
-        language: facility.locale,
+        language: "bn-BD",
         patient_name: "Zulhas Mia",
         facility_name: facility.short_name,
         appointment_date: "2026-09-14",
-        tries: 3,
+        max_tries: 3,
         callback_url: "#{ENV["SIMPLE_SERVER_HOST_PROTOCOL"]}://#{ENV["SIMPLE_SERVER_HOST"]}/api/v4/voice_call_outcomes"
+      )
+    end
+
+    it "only uses fields the voice agent's call request accepts" do
+      create(:blood_pressure, patient: patient, recorded_at: 2.days.ago)
+      create(:drug_stock, facility: facility, in_stock: 100)
+
+      expect(call_request.payload.keys).to contain_exactly(
+        :call_request_id, :phone_number, :language, :patient_name, :facility_name, :appointment_date,
+        :controlled_status, :medicines_in_stock, :calling_window, :max_tries, :callback_url
       )
     end
 
@@ -61,25 +70,41 @@ RSpec.describe VoiceAgent::CallRequest do
       payload = call_request.payload
 
       expect(payload[:calling_window]).to include(start: "09:30", end: "18:00")
-      expect(payload[:tries]).to eq(5)
+      expect(payload[:max_tries]).to eq(5)
     end
 
-    describe "bp_control_status" do
+    describe "language" do
+      it "is English for facilities with an English locale" do
+        allow_any_instance_of(Facility).to receive(:locale).and_return("en")
+
+        expect(call_request.payload[:language]).to eq("en")
+      end
+
+      it "rejects facilities in a language the voice agent does not speak" do
+        allow_any_instance_of(Facility).to receive(:locale).and_return("hi-IN")
+
+        expect { call_request.payload }.to raise_error(Messaging::VoiceAgent::Error) { |error|
+          expect(error.reason).to eq(:invalid_request)
+        }
+      end
+    end
+
+    describe "controlled_status" do
       it "is controlled when the latest BP is under control" do
         create(:blood_pressure, patient: patient, systolic: 120, diastolic: 80, recorded_at: 2.days.ago)
 
-        expect(call_request.payload[:bp_control_status]).to eq("controlled")
+        expect(call_request.payload[:controlled_status]).to eq("controlled")
       end
 
       it "is uncontrolled when the latest BP is hypertensive" do
         create(:blood_pressure, patient: patient, systolic: 120, diastolic: 80, recorded_at: 20.days.ago)
         create(:blood_pressure, patient: patient, systolic: 160, diastolic: 100, recorded_at: 2.days.ago)
 
-        expect(call_request.payload[:bp_control_status]).to eq("uncontrolled")
+        expect(call_request.payload[:controlled_status]).to eq("uncontrolled")
       end
 
       it "is omitted when the patient has no BP" do
-        expect(call_request.payload).not_to have_key(:bp_control_status)
+        expect(call_request.payload).not_to have_key(:controlled_status)
       end
     end
 
