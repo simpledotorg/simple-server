@@ -17,10 +17,10 @@ class AddUpazilasSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
     "Joypurhat" => ["Panchbibi"],
     "Naogaon" => ["Mohadevpur", "Shapahar"],
     "Pabna" => ["Faridpur"],
-    "Bagerhat" => ["Rampal"],  # HTN only
+    "Bagerhat" => ["Rampal"], # HTN only
     "Chuadanga" => ["Alamdanga", "Jibannagar"],
-    "Magura" => ["Shalikha", "Sreepur"],  # Sreepur is HTN only
-    "Narail" => ["Kalia", "Lohagara"]  # Lohagara is HTN only
+    "Magura" => ["Shalikha", "Sreepur"], # Sreepur is HTN only
+    "Narail" => ["Kalia", "Lohagara"] # Lohagara is HTN only
   }.freeze
 
   def up
@@ -39,7 +39,7 @@ class AddUpazilasSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
       filters: {"facilities" => {"include" => updated_slugs}}
     )
 
-    Rails.logger.info "Added #{new_slugs.size} facilities to experiment: #{new_slugs.join(', ')}"
+    Rails.logger.info "Added #{new_slugs.size} facilities to experiment: #{new_slugs.join(", ")}"
   end
 
   def down
@@ -63,7 +63,7 @@ class AddUpazilasSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
     end
 
     if missing.any?
-      Rails.logger.warn "No UHC found for: #{missing.join(', ')}"
+      Rails.logger.warn "No UHC found for: #{missing.join(", ")}"
     end
 
     slugs.uniq
