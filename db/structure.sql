@@ -1813,6 +1813,255 @@ END;
 $_$;
 
 --
+-- Name: reporting_patient_follow_ups; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_patient_follow_ups (
+  patient_id uuid,
+  patient_gender public.gender_enum,
+  facility_id uuid,
+  diabetes text,
+  hypertension text,
+  user_id uuid,
+  visit_id uuid,
+  visit_type text,
+  visited_at timestamp without time zone,
+  month_date date,
+  month double precision,
+  quarter double precision,
+  year double precision,
+  month_string text,
+  quarter_string text
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_patient_follow_ups_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_patient_follow_ups_table_function(date) RETURNS SETOF simple_reporting.reporting_patient_follow_ups
+LANGUAGE plpgsql
+AS $_$
+DECLARE
+  month_start_utc timestamp := timezone('UTC'::text, timezone(( SELECT current_setting('TIMEZONE'::text)), date_trunc('month'::text, $1)::timestamp));
+  month_end_utc timestamp := timezone('UTC'::text, timezone(( SELECT current_setting('TIMEZONE'::text)), (date_trunc('month'::text, $1) + interval '1 month')::timestamp));
+BEGIN
+RETURN QUERY
+  WITH follow_up_blood_pressures AS (
+    SELECT DISTINCT ON (p.id, bp.facility_id, bp.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text))) p.id AS patient_id,
+      (p.gender)::public.gender_enum AS patient_gender,
+      bp.id AS visit_id,
+      'BloodPressure'::text AS visit_type,
+      bp.facility_id,
+      bp.user_id,
+      bp.recorded_at AS visited_at,
+      to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text) AS month_string
+    FROM (public.patients p
+      JOIN public.blood_pressures bp ON (((p.id = bp.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
+    WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
+      AND bp.recorded_at >= month_start_utc
+      AND bp.recorded_at < month_end_utc
+    ORDER BY p.id, bp.facility_id, bp.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text)), bp.recorded_at DESC, bp.id DESC
+  ),
+  follow_up_blood_sugars AS (
+    SELECT DISTINCT ON (p.id, bs.facility_id, bs.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text))) p.id AS patient_id,
+      (p.gender)::public.gender_enum AS patient_gender,
+      bs.id AS visit_id,
+      'BloodSugar'::text AS visit_type,
+      bs.facility_id,
+      bs.user_id,
+      bs.recorded_at AS visited_at,
+      to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text) AS month_string
+    FROM (public.patients p
+      JOIN public.blood_sugars bs ON (((p.id = bs.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
+    WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
+      AND bs.recorded_at >= month_start_utc
+      AND bs.recorded_at < month_end_utc
+    ORDER BY p.id, bs.facility_id, bs.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text)), bs.recorded_at DESC, bs.id DESC
+  ),
+  follow_up_prescription_drugs AS (
+    SELECT DISTINCT ON (p.id, pd.facility_id, pd.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at)), 'YYYY-MM'::text))) p.id AS patient_id,
+      (p.gender)::public.gender_enum AS patient_gender,
+      pd.id AS visit_id,
+      'PrescriptionDrug'::text AS visit_type,
+      pd.facility_id,
+      pd.user_id,
+      pd.device_created_at AS visited_at,
+      to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at)), 'YYYY-MM'::text) AS month_string
+    FROM (public.patients p
+      JOIN public.prescription_drugs pd ON (((p.id = pd.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
+    WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
+      AND pd.device_created_at >= month_start_utc
+      AND pd.device_created_at < month_end_utc
+    ORDER BY p.id, pd.facility_id, pd.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at)), 'YYYY-MM'::text)), pd.device_created_at DESC, pd.id DESC
+  ),
+  follow_up_appointments AS (
+    SELECT DISTINCT ON (p.id, app.creation_facility_id, app.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at)), 'YYYY-MM'::text))) p.id AS patient_id,
+      (p.gender)::public.gender_enum AS patient_gender,
+      app.id AS visit_id,
+      'Appointment'::text AS visit_type,
+      app.creation_facility_id AS facility_id,
+      app.user_id,
+      app.device_created_at AS visited_at,
+      to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at)), 'YYYY-MM'::text) AS month_string
+    FROM (public.patients p
+      JOIN public.appointments app ON (((p.id = app.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
+    WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
+      AND app.device_created_at >= month_start_utc
+      AND app.device_created_at < month_end_utc
+    ORDER BY p.id, app.creation_facility_id, app.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at)), 'YYYY-MM'::text)), app.device_created_at DESC, app.id DESC
+  ), all_follow_ups AS (
+    SELECT follow_up_blood_pressures.patient_id,
+      follow_up_blood_pressures.patient_gender,
+      follow_up_blood_pressures.visit_id,
+      follow_up_blood_pressures.visit_type,
+      follow_up_blood_pressures.facility_id,
+      follow_up_blood_pressures.user_id,
+      follow_up_blood_pressures.visited_at,
+      follow_up_blood_pressures.month_string
+    FROM follow_up_blood_pressures
+    UNION
+    SELECT follow_up_blood_sugars.patient_id,
+      follow_up_blood_sugars.patient_gender,
+      follow_up_blood_sugars.visit_id,
+      follow_up_blood_sugars.visit_type,
+      follow_up_blood_sugars.facility_id,
+      follow_up_blood_sugars.user_id,
+      follow_up_blood_sugars.visited_at,
+      follow_up_blood_sugars.month_string
+    FROM follow_up_blood_sugars
+    UNION
+    SELECT follow_up_prescription_drugs.patient_id,
+      follow_up_prescription_drugs.patient_gender,
+      follow_up_prescription_drugs.visit_id,
+      follow_up_prescription_drugs.visit_type,
+      follow_up_prescription_drugs.facility_id,
+      follow_up_prescription_drugs.user_id,
+      follow_up_prescription_drugs.visited_at,
+      follow_up_prescription_drugs.month_string
+    FROM follow_up_prescription_drugs
+    UNION
+    SELECT follow_up_appointments.patient_id,
+      follow_up_appointments.patient_gender,
+      follow_up_appointments.visit_id,
+      follow_up_appointments.visit_type,
+      follow_up_appointments.facility_id,
+      follow_up_appointments.user_id,
+      follow_up_appointments.visited_at,
+      follow_up_appointments.month_string
+    FROM follow_up_appointments
+  )
+  SELECT DISTINCT ON (cal.month_string, all_follow_ups.facility_id, all_follow_ups.user_id, all_follow_ups.patient_id) all_follow_ups.patient_id,
+    all_follow_ups.patient_gender,
+    all_follow_ups.facility_id,
+    mh.diabetes,
+    mh.hypertension,
+    all_follow_ups.user_id,
+    all_follow_ups.visit_id,
+    all_follow_ups.visit_type,
+    all_follow_ups.visited_at,
+    cal.month_date,
+    cal.month,
+    cal.quarter,
+    cal.year,
+    cal.month_string,
+    cal.quarter_string
+  FROM ((all_follow_ups
+    JOIN public.medical_histories mh ON ((all_follow_ups.patient_id = mh.patient_id)))
+    LEFT JOIN public.reporting_months cal ON ((all_follow_ups.month_string = cal.month_string)))
+  ORDER BY cal.month_string DESC, all_follow_ups.facility_id, all_follow_ups.user_id, all_follow_ups.patient_id,
+    all_follow_ups.visited_at DESC, all_follow_ups.visit_id DESC, mh.device_created_at DESC, mh.id DESC;
+END;
+$_$;
+
+--
+-- Name: reporting_prescriptions; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_prescriptions (
+  patient_id uuid,
+  month_date date,
+  amlodipine double precision,
+  telmisartan double precision,
+  losartan double precision,
+  atenolol double precision,
+  enalapril double precision,
+  chlorthalidone double precision,
+  hydrochlorothiazide double precision,
+  other_bp_medications double precision
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_prescriptions_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_prescriptions_table_function(date) RETURNS SETOF simple_reporting.reporting_prescriptions
+LANGUAGE plpgsql
+AS $_$
+BEGIN
+RETURN QUERY
+  SELECT p.id AS patient_id,
+    p.month_date,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Amlodipine'::text)), (0)::double precision) AS amlodipine,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Telmisartan'::text)), (0)::double precision) AS telmisartan,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Losartan Potassium'::text)), (0)::double precision) AS losartan,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Atenolol'::text)), (0)::double precision) AS atenolol,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Enalapril'::text)), (0)::double precision) AS enalapril,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Chlorthalidone'::text)), (0)::double precision) AS chlorthalidone,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Hydrochlorothiazide'::text)), (0)::double precision) AS hydrochlorothiazide,
+    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE (((prescriptions.clean_name)::text <> ALL (ARRAY[('Amlodipine'::character varying)::text, ('Telmisartan'::character varying)::text, ('Losartan'::character varying)::text, ('Atenolol'::character varying)::text, ('Enalapril'::character varying)::text, ('Chlorthalidone'::character varying)::text, ('Hydrochlorothiazide'::character varying)::text])) AND (prescriptions.medicine_purpose_hypertension = true))), (0)::double precision) AS other_bp_medications
+  FROM (( SELECT p_1.id,
+        p_1.full_name,
+        p_1.age,
+        p_1.gender,
+        p_1.date_of_birth,
+        p_1.status,
+        p_1.created_at,
+        p_1.updated_at,
+        p_1.address_id,
+        p_1.age_updated_at,
+        p_1.device_created_at,
+        p_1.device_updated_at,
+        p_1.test_data,
+        p_1.registration_facility_id,
+        p_1.registration_user_id,
+        p_1.deleted_at,
+        p_1.contacted_by_counsellor,
+        p_1.could_not_contact_reason,
+        p_1.recorded_at,
+        p_1.reminder_consent,
+        p_1.deleted_by_user_id,
+        p_1.deleted_reason,
+        p_1.assigned_facility_id,
+        cal.month_date,
+        cal.month,
+        cal.quarter,
+        cal.year,
+        cal.month_string,
+        cal.quarter_string
+      FROM (public.patients p_1
+        LEFT JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p_1.diagnosed_confirmed_at)), 'YYYY-MM'::text) <= cal.month_string)))
+      WHERE (p_1.deleted_at IS NULL AND p_1.diagnosed_confirmed_at IS NOT NULL)
+        AND cal.month_date = $1
+      ) p
+    LEFT JOIN LATERAL ( SELECT DISTINCT ON (clean.medicine) actual.name AS actual_name,
+        actual.dosage AS actual_dosage,
+        clean.medicine AS clean_name,
+        clean.dosage AS clean_dosage,
+        purpose.hypertension AS medicine_purpose_hypertension,
+        purpose.diabetes AS medicine_purpose_diabetes
+      FROM (((public.prescription_drugs actual
+        LEFT JOIN public.raw_to_clean_medicines raw ON (((lower(regexp_replace((raw.raw_name)::text, '\s+'::text, ''::text, 'g'::text)) = lower(regexp_replace((actual.name)::text, '\s+'::text, ''::text, 'g'::text))) AND (lower(regexp_replace((raw.raw_dosage)::text, '\s+'::text, ''::text, 'g'::text)) = lower(regexp_replace((actual.dosage)::text, '\s+'::text, ''::text, 'g'::text))))))
+        LEFT JOIN public.clean_medicine_to_dosages clean ON ((clean.rxcui = raw.rxcui)))
+        LEFT JOIN public.medicine_purposes purpose ON (((clean.medicine)::text = (purpose.name)::text)))
+      WHERE ((actual.patient_id = p.id) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_created_at)), 'YYYY-MM'::text) <= p.month_string) AND (actual.deleted_at IS NULL) AND ((actual.is_deleted = false) OR ((actual.is_deleted = true) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_updated_at)), 'YYYY-MM'::text) > p.month_string))))
+      ORDER BY clean.medicine, actual.device_created_at DESC) prescriptions ON (true))
+  GROUP BY p.id, p.month_date;
+END;
+$_$;
+
+--
 -- Name: accesses; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -2563,7 +2812,10 @@ CREATE TABLE public.dr_rai_targets (
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
     dr_rai_indicators_id bigint,
-    period character varying
+    period character varying,
+    baseline_percentage integer,
+    goal_percentage integer,
+    completed_at timestamp without time zone
 );
 
 
@@ -4634,120 +4886,10 @@ CREATE MATERIALIZED VIEW public.reporting_patient_blood_sugars AS
 
 
 --
--- Name: reporting_patient_follow_ups; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_patient_follow_ups; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_patient_follow_ups AS
- WITH follow_up_blood_pressures AS (
-         SELECT DISTINCT ON (p.id, bp.facility_id, bp.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text))) p.id AS patient_id,
-            (p.gender)::public.gender_enum AS patient_gender,
-            bp.id AS visit_id,
-            'BloodPressure'::text AS visit_type,
-            bp.facility_id,
-            bp.user_id,
-            bp.recorded_at AS visited_at,
-            to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text) AS month_string
-           FROM (public.patients p
-             JOIN public.blood_pressures bp ON (((p.id = bp.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
-          WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
-        ), follow_up_blood_sugars AS (
-         SELECT DISTINCT ON (p.id, bs.facility_id, bs.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text))) p.id AS patient_id,
-            (p.gender)::public.gender_enum AS patient_gender,
-            bs.id AS visit_id,
-            'BloodSugar'::text AS visit_type,
-            bs.facility_id,
-            bs.user_id,
-            bs.recorded_at AS visited_at,
-            to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text) AS month_string
-           FROM (public.patients p
-             JOIN public.blood_sugars bs ON (((p.id = bs.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
-          WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
-        ), follow_up_prescription_drugs AS (
-         SELECT DISTINCT ON (p.id, pd.facility_id, pd.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at)), 'YYYY-MM'::text))) p.id AS patient_id,
-            (p.gender)::public.gender_enum AS patient_gender,
-            pd.id AS visit_id,
-            'PrescriptionDrug'::text AS visit_type,
-            pd.facility_id,
-            pd.user_id,
-            pd.device_created_at AS visited_at,
-            to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at)), 'YYYY-MM'::text) AS month_string
-           FROM (public.patients p
-             JOIN public.prescription_drugs pd ON (((p.id = pd.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, pd.device_created_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
-          WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
-        ), follow_up_appointments AS (
-         SELECT DISTINCT ON (p.id, app.creation_facility_id, app.user_id, (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at)), 'YYYY-MM'::text))) p.id AS patient_id,
-            (p.gender)::public.gender_enum AS patient_gender,
-            app.id AS visit_id,
-            'Appointment'::text AS visit_type,
-            app.creation_facility_id AS facility_id,
-            app.user_id,
-            app.device_created_at AS visited_at,
-            to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at)), 'YYYY-MM'::text) AS month_string
-           FROM (public.patients p
-             JOIN public.appointments app ON (((p.id = app.patient_id) AND (date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, app.device_created_at))) > date_trunc('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))))))
-          WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
-        ), all_follow_ups AS (
-         SELECT follow_up_blood_pressures.patient_id,
-            follow_up_blood_pressures.patient_gender,
-            follow_up_blood_pressures.visit_id,
-            follow_up_blood_pressures.visit_type,
-            follow_up_blood_pressures.facility_id,
-            follow_up_blood_pressures.user_id,
-            follow_up_blood_pressures.visited_at,
-            follow_up_blood_pressures.month_string
-           FROM follow_up_blood_pressures
-        UNION
-         SELECT follow_up_blood_sugars.patient_id,
-            follow_up_blood_sugars.patient_gender,
-            follow_up_blood_sugars.visit_id,
-            follow_up_blood_sugars.visit_type,
-            follow_up_blood_sugars.facility_id,
-            follow_up_blood_sugars.user_id,
-            follow_up_blood_sugars.visited_at,
-            follow_up_blood_sugars.month_string
-           FROM follow_up_blood_sugars
-        UNION
-         SELECT follow_up_prescription_drugs.patient_id,
-            follow_up_prescription_drugs.patient_gender,
-            follow_up_prescription_drugs.visit_id,
-            follow_up_prescription_drugs.visit_type,
-            follow_up_prescription_drugs.facility_id,
-            follow_up_prescription_drugs.user_id,
-            follow_up_prescription_drugs.visited_at,
-            follow_up_prescription_drugs.month_string
-           FROM follow_up_prescription_drugs
-        UNION
-         SELECT follow_up_appointments.patient_id,
-            follow_up_appointments.patient_gender,
-            follow_up_appointments.visit_id,
-            follow_up_appointments.visit_type,
-            follow_up_appointments.facility_id,
-            follow_up_appointments.user_id,
-            follow_up_appointments.visited_at,
-            follow_up_appointments.month_string
-           FROM follow_up_appointments
-        )
- SELECT DISTINCT ON (cal.month_string, all_follow_ups.facility_id, all_follow_ups.user_id, all_follow_ups.patient_id) all_follow_ups.patient_id,
-    all_follow_ups.patient_gender,
-    all_follow_ups.facility_id,
-    mh.diabetes,
-    mh.hypertension,
-    all_follow_ups.user_id,
-    all_follow_ups.visit_id,
-    all_follow_ups.visit_type,
-    all_follow_ups.visited_at,
-    cal.month_date,
-    cal.month,
-    cal.quarter,
-    cal.year,
-    cal.month_string,
-    cal.quarter_string
-   FROM ((all_follow_ups
-     JOIN public.medical_histories mh ON ((all_follow_ups.patient_id = mh.patient_id)))
-     LEFT JOIN public.reporting_months cal ON ((all_follow_ups.month_string = cal.month_string)))
-  ORDER BY cal.month_string DESC
-  WITH NO DATA;
-
+CREATE VIEW public.reporting_patient_follow_ups AS SELECT * FROM simple_reporting.reporting_patient_follow_ups;
 
 --
 -- Name: reporting_patient_visits; Type: MATERIALIZED VIEW; Schema: public; Owner: -
@@ -8538,12 +8680,6 @@ CREATE INDEX index_reminder_templates_on_treatment_group_id ON public.reminder_t
 
 
 --
--- Name: index_reporting_patient_follow_ups_on_facility_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_reporting_patient_follow_ups_on_facility_id ON public.reporting_patient_follow_ups USING btree (facility_id);
-
---
 -- Name: index_teleconsultations_on_facility_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8729,12 +8865,6 @@ CREATE UNIQUE INDEX patient_visits_patient_id_month_date ON public.reporting_pat
 
 CREATE UNIQUE INDEX raw_to_clean_medicines_unique_name_and_dosage ON public.raw_to_clean_medicines USING btree (raw_name, raw_dosage);
 
-
---
--- Name: reporting_patient_follow_ups_unique_index; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX reporting_patient_follow_ups_unique_index ON public.reporting_patient_follow_ups USING btree (patient_id, user_id, facility_id, month_date);
 
 --
 -- Name: reporting_prescriptions_patient_month_date; Type: INDEX; Schema: public; Owner: -
@@ -8966,6 +9096,24 @@ CREATE INDEX overdue_patients_patient_id ON simple_reporting.reporting_overdue_p
 --
 
 CREATE INDEX index_reporting_facility_appointment_scheduled_days_facility_id ON simple_reporting.reporting_facility_appointment_scheduled_days USING btree (facility_id);
+
+--
+-- Name: index_reporting_patient_follow_ups_on_facility_id; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE INDEX index_reporting_patient_follow_ups_on_facility_id ON simple_reporting.reporting_patient_follow_ups USING btree (facility_id);
+
+--
+-- Name: reporting_patient_follow_ups_unique_index; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX reporting_patient_follow_ups_unique_index ON simple_reporting.reporting_patient_follow_ups USING btree (patient_id, user_id, facility_id, month_date);
+
+--
+-- Name: reporting_prescriptions_patient_month_date; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX reporting_prescriptions_patient_month_date ON simple_reporting.reporting_prescriptions USING btree (patient_id, month_date);
 
 --
 -- Name: patient_phone_numbers fk_rails_0145dd0b05; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -9552,7 +9700,12 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20260528053923'),
 ('20260610061836'),
 ('20260929000000'),
+('20261008000000'),
 ('20261013000000'),
+('20261014000000'),
+('20261026052127'),
+('20261102103717'),
+('20261116072550'),
 ('20261202000000');
 
 

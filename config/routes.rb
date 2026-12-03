@@ -1,6 +1,8 @@
 Rails.application.routes.draw do
   namespace :dr_rai do
-    resources :action_plans, only: [:create, :update, :destroy]
+    resources :action_plans, only: [:create, :update, :destroy] do
+      patch :completion, on: :member
+    end
   end
   resources :home
 
@@ -294,6 +296,13 @@ Rails.application.routes.draw do
       put "reset_otp", to: "users#reset_otp"
       put "disable_access", to: "users#disable_access"
       put "enable_access", to: "users#enable_access"
+    end
+
+    # Region move functionality
+    resources :region_moves, only: [:new, :create] do
+      collection do
+        post :preview
+      end
     end
 
     # This is a temporary page to assist in clean up
