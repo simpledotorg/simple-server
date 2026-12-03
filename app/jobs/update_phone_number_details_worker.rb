@@ -13,7 +13,7 @@ class UpdatePhoneNumberDetailsWorker
     @logger ||= Notification.logger(class: self.class.name)
   end
 
-  def perform(patient_phone_number_id, sid, token)
+  def perform(patient_phone_number_id)
     patient_phone_number = PatientPhoneNumber.find(patient_phone_number_id)
     if patient_phone_number.invalid?
       errors = patient_phone_number.errors
@@ -21,7 +21,7 @@ class UpdatePhoneNumberDetailsWorker
       return
     end
     patient_phone_number.update_exotel_phone_number_detail(
-      ExotelAPIService.new(sid, token)
+      ExotelAPIService.new(ENV.fetch("EXOTEL_SID"), ENV.fetch("EXOTEL_TOKEN"))
         .phone_number_details(patient_phone_number.number)
     )
   end
