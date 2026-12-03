@@ -1,5 +1,5 @@
 # Picks overdue patients at facilities enabled for AI voice calls and queues one call per appointment.
-# Enable a facility with `Flipper.enable(:voice_agent_calls, facility.region)`.
+# Enable a facility with `Flipper.enable("ai-calling", facility.region)`; see VoiceAgent::Feature.
 class VoiceCallSchedulerJob < ApplicationJob
   queue_as :default
 
@@ -8,6 +8,8 @@ class VoiceCallSchedulerJob < ApplicationJob
   RECENT_CALL_RESULT_DAYS = 7
 
   def perform
+    return unless VoiceAgent::Feature.enabled_anywhere?
+
     enabled_facilities.each do |facility|
       appointments_to_call(facility).each do |appointment|
         notification = create_notification(appointment)
@@ -19,11 +21,9 @@ class VoiceCallSchedulerJob < ApplicationJob
   private
 
   def enabled_facilities
-    region_ids = Flipper.feature(:voice_agent_calls).actors_value.filter_map do |flipper_id|
-      klass, id = flipper_id.split(";")
-      id if klass == Region.name
-    end
+    return Facility.all if VoiceAgent::Feature.enabled_everywhere?
 
+    region_ids = VoiceAgent::Feature.enabled_region_ids
     Facility.where(id: Region.facility_regions.where(id: region_ids).select(:source_id))
   end
 

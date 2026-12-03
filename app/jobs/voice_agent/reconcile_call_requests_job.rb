@@ -1,6 +1,7 @@
 # The voice agent gives up on a result callback after 3 attempts a few seconds apart, so a
 # short outage on our side would lose the result. This asks the voice agent for every call
 # request that is still waiting for a result and applies the ones that are done.
+# It runs even when the ai-calling flag is off: these patients were really called.
 class VoiceAgent::ReconcileCallRequestsJob < ApplicationJob
   queue_as :default
 

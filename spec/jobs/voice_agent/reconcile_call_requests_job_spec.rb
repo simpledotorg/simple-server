@@ -35,6 +35,15 @@ RSpec.describe VoiceAgent::ReconcileCallRequestsJob do
     expect(detail.appointment.reload.agreed_to_visit).to eq(true)
   end
 
+  it "applies results even when ai-calling is off, since the patient was really called" do
+    Flipper.disable("ai-calling")
+    allow(api).to receive(:get_call_request).and_return({"status" => "done", "output" => output})
+
+    described_class.perform_now
+
+    expect(detail.reload).to be_status_completed
+  end
+
   it "ignores fields it does not know" do
     allow(api).to receive(:get_call_request)
       .and_return({"status" => "done", "output" => output.merge("something_new" => 1)})

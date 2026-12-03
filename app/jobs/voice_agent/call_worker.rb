@@ -13,6 +13,7 @@ class VoiceAgent::CallWorker
   def perform(notification_id, rate_limited_retries = 0)
     notification = Notification.find(notification_id)
     return unless notification.status_scheduled?
+    return cancel(notification, "ai-calling is disabled for the facility", :disabled) if disabled_for?(notification)
 
     Messaging::VoiceAgent::Call.send_message(notification: notification) do |communication|
       notification.record_communication(communication)
@@ -31,6 +32,14 @@ class VoiceAgent::CallWorker
   end
 
   private
+
+  # Checked when the call is sent, not only when it is scheduled, so turning the flag off
+  # also stops calls already queued or waiting out a rate limit. A missing appointment or
+  # facility is left to Messaging::VoiceAgent::Call, which reports it as a missing reference.
+  def disabled_for?(notification)
+    facility = notification.subject.try(:facility)
+    facility.present? && !VoiceAgent::Feature.enabled_for?(facility)
+  end
 
   def retry_later(notification, error, rate_limited_retries)
     if rate_limited_retries >= MAX_RATE_LIMITED_RETRIES

@@ -5,7 +5,19 @@ RSpec.describe VoiceAgent::ReportVisitsJob do
   let!(:detail) { create(:voice_call_detail, :with_communication, status: "completed", created_at: 5.days.ago) }
   let(:patient) { detail.patient }
 
-  before { allow(Messaging::VoiceAgent::Api).to receive(:new).and_return(api) }
+  before do
+    allow(Messaging::VoiceAgent::Api).to receive(:new).and_return(api)
+    Flipper.enable("ai-calling")
+  end
+
+  it "does not report visits when ai-calling is off" do
+    Flipper.disable("ai-calling")
+    create(:blood_pressure, patient: patient, recorded_at: 1.day.ago)
+
+    described_class.perform_now
+
+    expect(api).not_to have_received(:report_visit)
+  end
 
   it "reports the first visit after the call was requested" do
     create(:blood_pressure, patient: patient, recorded_at: 10.days.ago)

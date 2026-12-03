@@ -10,6 +10,18 @@ RSpec.describe VoiceAgent::CallWorker do
       status: "scheduled")
   end
 
+  before { Flipper.enable("ai-calling", appointment.facility.region) }
+
+  it "cancels the notification without calling when ai-calling is disabled for the facility" do
+    Flipper.disable("ai-calling", appointment.facility.region)
+    allow(Messaging::VoiceAgent::Call).to receive(:send_message)
+
+    described_class.new.perform(notification.id)
+
+    expect(Messaging::VoiceAgent::Call).not_to have_received(:send_message)
+    expect(notification.reload).to be_status_cancelled
+  end
+
   it "requests the call and marks the notification as sent" do
     communication = create(:communication, communication_type: "ai_voice_call")
     allow(Messaging::VoiceAgent::Call).to receive(:send_message) do |**, &block|

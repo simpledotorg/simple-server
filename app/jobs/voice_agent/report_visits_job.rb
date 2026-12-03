@@ -9,6 +9,8 @@ class VoiceAgent::ReportVisitsJob < ApplicationJob
   FATAL_REASONS = %i[unauthorized rate_limited]
 
   def perform
+    return unless VoiceAgent::Feature.enabled_anywhere?
+
     voice_call_details = VoiceCallDetail.visit_unreported.where("voice_call_details.created_at > ?", LOOKBACK.ago)
     return unless voice_call_details.exists?
 

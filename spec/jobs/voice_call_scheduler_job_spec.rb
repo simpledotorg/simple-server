@@ -15,7 +15,7 @@ RSpec.describe VoiceCallSchedulerJob do
 
   before do
     Sidekiq::Testing.fake!
-    Flipper.enable(:voice_agent_calls, facility.region)
+    Flipper.enable("ai-calling", facility.region)
   end
 
   it "schedules a voice call for overdue, contactable patients at enabled facilities" do
@@ -30,13 +30,32 @@ RSpec.describe VoiceCallSchedulerJob do
     expect(VoiceAgent::CallWorker.jobs.last["args"]).to eq([notification.id])
   end
 
-  it "does nothing when no facility is enabled" do
-    Flipper.disable(:voice_agent_calls, facility.region)
+  it "does nothing when ai-calling is not enabled for any facility" do
+    Flipper.disable("ai-calling", facility.region)
     overdue_appointment(facility: facility)
 
     described_class.perform_now
 
     expect(voice_call_notifications).to be_empty
+  end
+
+  it "does nothing when ai-calling is turned off for everyone" do
+    Flipper.disable("ai-calling")
+    overdue_appointment(facility: facility)
+
+    described_class.perform_now
+
+    expect(voice_call_notifications).to be_empty
+  end
+
+  it "calls patients at every facility when ai-calling is enabled for everyone" do
+    Flipper.enable("ai-calling")
+    overdue_appointment(facility: facility)
+    overdue_appointment(facility: other_facility)
+
+    described_class.perform_now
+
+    expect(voice_call_notifications.count).to eq(2)
   end
 
   it "skips appointments that are not overdue enough" do
