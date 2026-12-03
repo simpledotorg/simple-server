@@ -3,7 +3,8 @@
 # This file loads Spring without using Bundler, in order to be fast.
 # It gets overwritten when you run the `spring binstub` command.
 
-unless defined?(Spring)
+# Skip Spring in production - it requires reloading which is disabled in production
+unless defined?(Spring) || ENV['DISABLE_SPRING'] || %w[production staging].include?(ENV['RAILS_ENV'])
   require 'rubygems'
   require 'bundler'
 
