@@ -156,4 +156,15 @@ class CountryConfig
 end
 
 Rails.application.config.country = CountryConfig.for(ENV.fetch("DEFAULT_COUNTRY"))
-Dotenv.overload(CountryConfig.country_environment_file)
+
+# `load` rather than `overload`, so the country file supplies defaults and a
+# deployment that sets one of these keys itself keeps its own value.
+#
+# Not every key in these files is really country-scoped. The report quick links
+# name a specific Metabase and Simple host, which is a property of the
+# deployment, not of the country - so with `overload` every deployment of a
+# country was pointed at that country's production instance. A tester on
+# bangladesh-staging clicking "Metabase: Titration report" landed on production,
+# and the Bangladesh on-premise deployment at DGHS could not be pointed at its
+# own Metabase at all.
+Dotenv.load(CountryConfig.country_environment_file)
