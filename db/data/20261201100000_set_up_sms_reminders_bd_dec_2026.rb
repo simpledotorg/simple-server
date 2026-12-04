@@ -29,18 +29,20 @@ class SetUpSmsRemindersBdDec2026 < ActiveRecord::Migration[6.1]
   MAX_PATIENTS_PER_DAY = 1_000_000
 
   # district => upazilas (facilities.district => facilities.zone)
+  # Removed districts with no UHC facilities in production:
+  #   - Jamalpur (0 UHCs)
+  #   - Kishoreganj (0 UHCs)
+  #   - Sherpur Sadar (zone doesn't exist, only Nakla remains)
   APPROVED_UPAZILAS = {
     "Mymensingh" => ["Dhobaura", "Trishal", "Gaffargaon", "Phulpur"],
-    "Sherpur" => ["Sherpur Sadar", "Nakla"],
+    "Sherpur" => ["Nakla"],
     "Netrokona" => ["Madan", "Khaliajuri", "Kendua"],
-    "Jamalpur" => ["Sarishabari", "Madarganj", "Bakshiganj", "Islampur"],
     "Tangail" => ["Sakhipur", "Dhanbari", "Delduar", "Mirzapur", "Nagarpur", "Basail"],
-    "Kishoreganj" => ["Mithamain", "Hossainpur", "Tarail", "Nikli", "Itna", "Karimganj"],
-    "Bogura" => ["Adamdighi", "Dhupchanchia"],
+    "Bogura" => ["Adamdighi", "Dhupchancia"],
     "Natore" => ["Lalpur"],
     "Bagerhat" => ["Chitalmari", "Mongla", "Sarankhola"],
     "Kushtia" => ["Bheramara", "Daulatpur", "Khoksha", "Kumarkhali"],
-    "Meherpur" => ["Mujibnagar"]
+    "Meherpur" => ["Mujib Nagar"]
   }.freeze
 
   def up
