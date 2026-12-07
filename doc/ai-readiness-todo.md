@@ -84,6 +84,6 @@ Step-by-step recipes that load only when someone asks for the task, not in every
 ## Restructuring `CLAUDE.md`
 
 - [x] **Split `CLAUDE.md` into a short root file plus area rules.** Done: the root `CLAUDE.md` (always loaded) plus `.claude/rules/{sync-api,dashboard-auth,reporting,database,jobs-and-messaging,country-config,testing}.md`, each scoped with `paths:` frontmatter so it loads only when an agent touches matching files. Path-scoped rules were chosen over nested `CLAUDE.md` files because most areas span several folders (sync touches controllers, transformers, validators, schema and `spec/api`).
-- [ ] **Add an `AGENTS.md` symlink** to `CLAUDE.md` if anyone on the team uses Cursor, Codex or similar tools, so they get the same base context. (`.claude/rules/` is Claude Code-specific.)
+- [x] **Add an `AGENTS.md` symlink** to `CLAUDE.md`, so Cursor, Codex and similar tools get the same base context. Those tools don't auto-load `.claude/rules/`, but the root file's "Where to find more" table tells them which rules file to read for each area. On Windows, git needs `core.symlinks=true` (and Developer Mode) to check out the symlink as a link instead of a text file containing `CLAUDE.md`.
 - [ ] **Keep the `paths:` globs in `.claude/rules/` current** as folders move or new areas appear. A rule whose globs match nothing silently never loads.
 - [ ] **Review `CLAUDE.md` and `.claude/rules/` with the team.** It was written by an AI audit of the code, CI config, ADRs and git history, and still needs a human check for accuracy.
