@@ -10,7 +10,7 @@ Track each item as a Jira ticket in https://rtsl.atlassian.net/ and tick it off 
 
 - [ ] **Update `PULL_REQUEST_TEMPLATE.md` for Jira.** It still asks for a Shortcut "Story card: [sc-XXXX](URL)". Change it to the Jira ticket, e.g. `**Jira:** [SIMPLEBACK-XXX](https://rtsl.atlassian.net/browse/SIMPLEBACK-XXX)`. Then remove the "Older docs and the PR template still mention Shortcut" note from `CLAUDE.md`.
 - [ ] **Replace Shortcut links in docs.** `doc/wiki/feature-flags.md` and `doc/howto/sms_reminder_experiments.md` link to app.shortcut.com. Point them at the matching Jira epics, or drop the links.
-- [ ] **Delete or revive `CHANGELOG.md`.** It was last updated in December 2019. Releases are tracked through `bin/release` tags and #releases. Either delete the file or start maintaining it again (e.g. generated from `bin/changelog`). After that, update the "`CHANGELOG.md` is stale" line in `CLAUDE.md`.
+- [ ] **Delete or revive `CHANGELOG.md`.** It was last updated in December 2019. Releases are tracked through Semaphore promotions and #releases (see "Document the real release process" below). Either delete the file or start maintaining it again (e.g. generated from `bin/changelog`). After that, update the "`CHANGELOG.md` is stale" line in `CLAUDE.md`.
 
 - [ ] **Verify whether the Heroku references are still valid.** Deploys now go through Semaphore → Argo CD (and Ansible for Ethiopia), so check whether per-PR Heroku review apps (`simple-review-pr-<N>.herokuapp.com`) still exist. Then keep or remove:
   - `README.md`: the "Review Apps" and "Testing messages" sections, and the Heroku pipeline links
@@ -20,7 +20,7 @@ Track each item as a Jira ticket in https://rtsl.atlassian.net/ and tick it off 
   - `lib/tasks/support_pg_extensions_in_heroku.rake`, and the hook that runs it before `db:schema:load` in `Rakefile`
   - `config/initializers/config.rb` and `content_security_policy.rb`: comments linking to app.clubhouse.io (Clubhouse was Shortcut's old name, so these are dead links too)
 
-  Then update the Heroku review-app line in `CLAUDE.md`'s workflow section, and the "Capistrano is still present" note in its tech stack table if Capistrano turns out to be gone as well.
+  Then update the Heroku review-app line in `CLAUDE.md`'s workflow section.
 
 - [ ] **Check whether Capistrano is still used, and for what.** No Semaphore pipeline deploys with it any more. Bangladesh, India, Sri Lanka, sandbox and QA deploy through Argo CD (`script/argocd_deployment.sh`). Ethiopia deploys through Ansible (`simple-standalone`, `make deploy`). But it hasn't clearly been retired:
   - `doc/howto/move-regions-between-parents.md` (edited Oct 2026) tells people to run production rake tasks with `bundle exec cap ethiopia-production deploy:rake ...`
@@ -29,7 +29,7 @@ Track each item as a Jira ticket in https://rtsl.atlassian.net/ and tick it off 
   - `config/schedule.rb` assigns cron entries to Capistrano server roles (`:cron`, `:sidekiq`, `:whitelist_phone_numbers`). Check how cron is scheduled on Argo CD (`bin/docker-cron`?) versus Ansible hosts.
   - Files involved: `Capfile`, `config/deploy.rb`, `config/deploy/{bangladesh,ethiopia,sri-lanka}/*.rb`, `config/deploy/security.rb` (no India config), `lib/capistrano/tasks/`, and the `capistrano*` gems in the `Gemfile`
 
-  Decide: keep Capistrano only as a remote rake-task runner for VM-based deployments (and document that), or replace those uses (e.g. `kubectl exec` / Argo CD jobs, Ansible ad-hoc commands) and delete it. Then update `CLAUDE.md`'s tech stack line and the howto docs.
+  Decide: keep Capistrano only as a remote rake-task runner for VM-based deployments (and document that), or replace those uses (e.g. `kubectl exec` / Argo CD jobs, Ansible ad-hoc commands) and delete it. Then update the howto docs, and record the decision in `CLAUDE.md` (workflow section) or `.claude/rules/database.md` (for remote rake tasks).
 
 - [ ] **Document the real release process.** `README.md` says master "is continuously deployed ... to all environments", and that `bin/release` tags trigger production. In `.semaphore/`, master only auto-deploys to sandbox/QA. India production and the BD/ET/LK demo deploys auto-promote from `release/vNN...` branches (or are promoted manually), and each country's production follows its demo. The last `release-*` tag is from 2021. Write down the current flow (release branches? who promotes? how are versions numbered?), fix the README, retire `bin/release` if it's unused, and update the workflow section of `CLAUDE.md`.
 
@@ -49,7 +49,7 @@ Track each item as a Jira ticket in https://rtsl.atlassian.net/ and tick it off 
 - [ ] **Remove `Admin::FixZoneDataController`** (marked "temporary page to assist in clean up" in `config/routes.rb`) if the clean-up is done. Also drop the `diffy` gem, which exists only for this controller.
 - [ ] **Decide on the `csv_maker` route** in `config/routes.rb` (`my_facilities` namespace), commented `##################### DO I KEEP THIS ROUTE I MADE`. Keep it properly or delete it.
 - [ ] **Remove the leftover `pundit_user` methods** in `AdminController` and `EmailAuthentications::InvitationsController`. Pundit isn't in the Gemfile, and authorization is the custom `UserAccess` / `authorize { }` system. The methods suggest otherwise.
-- [ ] Once the above are gone, remove the matching gotcha lines from `CLAUDE.md`.
+- [ ] Once the above are gone, remove the matching gotcha lines from `CLAUDE.md`, and the `pundit_user` note in `.claude/rules/dashboard-auth.md`.
 
 ## Tooling gaps
 
@@ -62,26 +62,28 @@ Track each item as a Jira ticket in https://rtsl.atlassian.net/ and tick it off 
 
 ## Recipes to turn into skills (`.claude/skills/`)
 
-Step-by-step recipes that load only when someone asks for the task, not in every session. Each one is drafted in [`CLAUDE.md` → How to make common changes](../CLAUDE.md#how-to-make-common-changes). Turn each into `.claude/skills/<name>/SKILL.md`, then delete the draft from where it currently lives.
+Step-by-step recipes that load only when someone asks for the task, not in every session. Each one is currently drafted as a "Recipe" section in a `.claude/rules/` file (linked below). Turn each into `.claude/skills/<name>/SKILL.md`, then replace the draft with a one-line pointer to the skill.
 
 - [ ] **`add-sync-field`**: add a sync resource or field. Migration + model (`Mergeable`, device timestamps, `deleted_at`) → JSON schema → payload validator → transformer → controller + permitted params → routes → request + rswag specs → `bundle exec rake docs`. It must stay backwards compatible.
+  Draft: [`.claude/rules/sync-api.md` → Recipe](../.claude/rules/sync-api.md#recipe-add-a-sync-resource-or-field)
   Sources: [README → API](../README.md#api), [ADR 001 (sync)](arch/001-synchronization.md), [ADR 003 (API versioning)](arch/003-api-versioning.md), [ADR 006 (discarded records)](arch/006-no-op-updates-on-discarded-records.md)
 - [ ] **`add-migration`**: generate it, run it, commit `db/structure.sql`. Build indexes on large tables `concurrently`, and don't rely on old migrations (they get pruned).
+  Draft: [`.claude/rules/database.md` → Recipe](../.claude/rules/database.md#recipe-add-a-schema-migration)
   Sources: [README → Manual Setup](../README.md#manual-setup) (why `db:setup`, not `db:migrate`), [README → Development](../README.md#development) (Postgres tuning)
 - [ ] **`add-data-migration`**: `data_migrate` generator, bump `db/data_schema.rb`, guard by country and environment, make it idempotent, hand large work to Sidekiq.
+  Draft: [`.claude/rules/database.md` → Recipe](../.claude/rules/database.md#recipe-add-a-data-migration-backfill-sms-campaign-setup-etc)
   Sources: [ADR 007 (robust data migrations)](arch/007-robust-data-migrations.md), [howto: SMS reminder experiments](howto/sms_reminder_experiments.md)
 - [ ] **`add-reporting-view`**: scenic view or new version, `Reports::*` model, refresh order in `RefreshReportingViews`, specs using `refresh_views`.
+  Draft: [`.claude/rules/reporting.md` → Recipe](../.claude/rules/reporting.md#recipe-add-or-change-a-reporting-view)
   Sources: [ADR 008 (materialized views)](arch/008-materialized-views-for-dashboards.md), [ADR 016 (reporting schema)](arch/016-reporting-schema.md), [README → Generating seed data](../README.md#generating-seed-data)
 - [ ] **`add-feature-flag`**: `Flipper.enabled?`, add a row to the flags table, specs for both states (`enable_flag`).
+  Draft: [`CLAUDE.md` → Code conventions](../CLAUDE.md#code-conventions) (one bullet)
   Sources: [wiki: feature flags](wiki/feature-flags.md)
 - [ ] Later: operational skills built from `doc/howto/` (moving patients or regions, setting up OAuth apps, SMS campaigns).
 
 ## Restructuring `CLAUDE.md`
 
-- [ ] **Split `CLAUDE.md` into a short root file plus nested ones** that load only when an agent works in that area:
-  - `CLAUDE.md` (root): overview, commands, non-negotiables, gotchas
-  - `app/controllers/api/CLAUDE.md`: sync protocol, versioning rules, validator → transformer → merge recipe
-  - `app/models/reports/CLAUDE.md` (or `app/queries/`): reporting pipeline, Repository, view refresh, indicator consistency
-  - `db/CLAUDE.md`: migrations, `structure.sql`, scenic views, data migrations, large-table safety
-  - `spec/CLAUDE.md`: test conventions, ratchets, reporting helpers, rswag
-- [ ] **Review `CLAUDE.md` with the team.** It was written by an AI audit of the code, CI config, ADRs and git history, and still needs a human check for accuracy.
+- [x] **Split `CLAUDE.md` into a short root file plus area rules.** Done: the root `CLAUDE.md` (always loaded) plus `.claude/rules/{sync-api,dashboard-auth,reporting,database,jobs-and-messaging,country-config,testing}.md`, each scoped with `paths:` frontmatter so it loads only when an agent touches matching files. Path-scoped rules were chosen over nested `CLAUDE.md` files because most areas span several folders (sync touches controllers, transformers, validators, schema and `spec/api`).
+- [ ] **Add an `AGENTS.md` symlink** to `CLAUDE.md` if anyone on the team uses Cursor, Codex or similar tools, so they get the same base context. (`.claude/rules/` is Claude Code-specific.)
+- [ ] **Keep the `paths:` globs in `.claude/rules/` current** as folders move or new areas appear. A rule whose globs match nothing silently never loads.
+- [ ] **Review `CLAUDE.md` and `.claude/rules/` with the team.** It was written by an AI audit of the code, CI config, ADRs and git history, and still needs a human check for accuracy.
