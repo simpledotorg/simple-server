@@ -11,6 +11,8 @@ paths:
 # Database, migrations, and data migrations
 
 - **`db/structure.sql` is the authoritative schema** (`schema_format = :sql`). Always commit it alongside migrations. There is no `schema.rb`.
+- **Use Postgres 14.** Production, CI (`postgres:14`), docker-compose (`14.3-alpine`), and the `Brewfile` (`postgresql@14`) all run 14. `db:migrate` regenerates `structure.sql` with your local `pg_dump`, and other versions add lines that have nothing to do with your change. Postgres 12+ added `SET default_table_access_method = heap;`, which kept appearing and disappearing in 2022 PRs (#4303, #4284, #4315). Postgres 17 adds `SET transaction_timeout`. Recent minor releases (14.19+ and the matching 15/16/17 releases) add `\restrict` / `\unrestrict` lines with a random key. Strip any of these from your diff before committing.
+- **`structure.sql` appears to be partly hand-written.** The partitioned-table sections in `simple_reporting` use `CREATE TABLE IF NOT EXISTS`, `CREATE OR REPLACE VIEW/FUNCTION`, and some indexes without `USING btree`. `pg_dump` doesn't produce any of these, so they appear to have been written by hand rather than dumped (e.g. #5875). A fresh dump may therefore rewrite those sections. Keep only the parts of the diff that belong to your change.
 - Old migrations in `db/migrate/` are pruned periodically, so `db:migrate` can't build a fresh database. Use `bin/rails db:setup`, which loads `structure.sql`.
 - Scenic view SQL lives in `db/views/`. See `.claude/rules/reporting.md`.
 - Data migrations (`data_migrate`) live in `db/data/`, and their version is tracked in `db/data_schema.rb`.

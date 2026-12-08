@@ -109,6 +109,7 @@ The local dashboard login after docker setup is `admin@simple.org` / `Resolve2Sa
 ## Gotchas
 
 - Use `bin/rails db:setup`, not `db:migrate`, for a fresh database (old migrations get pruned).
+- Different Postgres minor versions, not just major ones, produce different `db/structure.sql` output (e.g. 14.19+ adds `\restrict` lines). Check your diff for lines unrelated to your change (see `.claude/rules/database.md`).
 - Tune local Postgres (PGTune), or view refreshes and seeds crawl.
 - Time zones: the DB stores UTC, reporting uses the country zone, and sync timestamps use the format `%FT%T.%3NZ`.
 - Every deployed environment runs `Rails.env == "production"`. `SimpleServer.env` tells them apart.
