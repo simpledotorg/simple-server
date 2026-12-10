@@ -55,9 +55,12 @@ module Reports
     end
 
     def self.partitioned_refresh(refresh_month)
-      ActiveRecord::Base.connection.exec_query(
-        "CALL simple_reporting.add_shard_to_table('#{refresh_month}', '#{table_name}')"
-      )
+      ActiveRecord::Base.transaction do
+        ActiveRecord::Base.connection.execute("SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'")
+        ActiveRecord::Base.connection.exec_query(
+          "CALL simple_reporting.add_shard_to_table('#{refresh_month}', '#{table_name}')"
+        )
+      end
     end
   end
 end
