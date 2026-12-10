@@ -11,6 +11,17 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
     end
   end
 
+  # The table function buckets dates using the session time zone, so refresh in the reporting
+  # time zone (as the old materialized view refresh did).
+  def refresh_partitions_between(start_date = june_2021[:now], end_date = june_2021[:now])
+    ActiveRecord::Base.transaction do
+      ActiveRecord::Base.connection.execute("SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'")
+      ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
+        described_class.partitioned_refresh(refresh_month)
+      end
+    end
+  end
+
   it "does not include deleted visit data" do
     patient = create(:patient, recorded_at: june_2021[:long_ago])
     bp = create(:bp_with_encounter, patient: patient, recorded_at: june_2021[:over_3_months_ago], deleted_at: june_2021[:now])
@@ -20,7 +31,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
     _prescription_drug = create(:prescription_drug, patient: patient, recorded_at: june_2021[:over_3_months_ago], deleted_at: june_2021[:now])
     _appointment = create(:appointment, patient: patient, recorded_at: june_2021[:over_3_months_ago], deleted_at: june_2021[:now])
 
-    described_class.refresh
+    refresh_partitions_between
     with_reporting_time_zone do
       expect(described_class.find_by(patient_id: patient.id, month_date: june_2021[:now]).visited_at).to be_nil
     end
@@ -34,7 +45,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       prescription_drug = create(:prescription_drug, patient: patient, recorded_at: june_2021[:now])
       appointment = create(:appointment, patient: patient, recorded_at: june_2021[:now])
 
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: patient.id, month_date: june_2021[:now])
         expect(visit.visited_facility_ids).to match_array [bp.facility_id, prescription_drug.facility_id, appointment.creation_facility_id]
@@ -46,7 +57,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
   describe "the visit definition" do
     it "considers a BP measurement as a visit" do
       bp = create(:blood_pressure, :with_encounter, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: bp.patient_id, month_date: june_2021[:now])
         expect(visit.encounter_facility_id).to eq bp.facility_id
@@ -56,7 +67,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
 
     it "considers a Blood Sugar measurement as a visit" do
       blood_sugar = create(:blood_sugar, :with_encounter, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: blood_sugar.patient_id, month_date: june_2021[:now])
         expect(visit.encounter_facility_id).to eq blood_sugar.facility_id
@@ -66,7 +77,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
 
     it "considers a Prescription Drug creation as a visit" do
       prescription_drug = create(:prescription_drug, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: prescription_drug.patient_id, month_date: june_2021[:now])
         expect(visit.visited_at).to eq prescription_drug.recorded_at
@@ -75,7 +86,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
 
     it "considers an Appointment creation as a visit" do
       appointment = create(:appointment, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: appointment.patient_id, month_date: june_2021[:now])
         expect(visit.visited_at).to eq appointment.recorded_at
@@ -84,7 +95,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
 
     it "does not consider Teleconsultation as a visit" do
       create(:teleconsultation, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         expect(described_class.find_by(month_date: june_2021[:now]).visited_at).to be_nil
       end
@@ -93,7 +104,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
     it "uses the latest visit information for a given month" do
       patient = create(:patient, recorded_at: june_2021[:long_ago])
       bp = create(:blood_pressure, :with_encounter, patient: patient, recorded_at: june_2021[:over_3_months_ago])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: bp.patient_id, month_date: june_2021[:now])
         expect(visit.encounter_facility_id).to eq bp.facility_id
@@ -101,7 +112,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       end
 
       blood_sugar = create(:blood_sugar, :with_encounter, patient: patient, recorded_at: june_2021[:under_3_months_ago])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: blood_sugar.patient_id, month_date: june_2021[:now])
         expect(visit.encounter_facility_id).to eq blood_sugar.facility_id
@@ -109,7 +120,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       end
 
       prescription_drug = create(:prescription_drug, patient: patient, recorded_at: june_2021[:now])
-      described_class.refresh
+      refresh_partitions_between
       with_reporting_time_zone do
         visit = described_class.find_by(patient_id: prescription_drug.patient_id, month_date: june_2021[:now])
         expect(visit.visited_at).to eq prescription_drug.recorded_at
@@ -122,7 +133,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       patient = create(:patient, :without_medical_history, diagnosed_confirmed_at: nil)
       create(:appointment, patient: patient, recorded_at: 1.month.ago)
 
-      described_class.refresh
+      refresh_partitions_between(1.month.ago, Date.today)
       expect(described_class.find_by(patient_id: patient.id)).to be_nil
     end
 
@@ -131,7 +142,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       create(:appointment, patient: patient, recorded_at: Date.new(2024, 5, 1))
       create(:appointment, patient: patient, recorded_at: Date.new(2024, 6, 1))
 
-      described_class.refresh
+      refresh_partitions_between(Date.new(2024, 6, 1), Date.new(2024, 8, 1))
       june_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 6, 1))
       july_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 7, 1))
       august_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 8, 1))
@@ -148,6 +159,12 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
   describe "#partitioned?" do
     it "returns true" do
       expect(described_class.partitioned?).to be(true)
+    end
+  end
+
+  describe "#materialized?" do
+    it "returns false" do
+      expect(described_class.materialized?).to be(false)
     end
   end
 end
