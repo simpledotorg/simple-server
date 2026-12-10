@@ -20,5 +20,16 @@ RSpec.describe RefreshReportingPartitionedTableJob do
       )
       subject.perform(reporting_month, table_name)
     end
+
+    it "refreshes the partition in the reporting time zone" do
+      allow(Rails.logger).to receive(:info)
+      expect(ActiveRecord::Base.connection).to receive(:execute).with(
+        "SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'"
+      ).ordered
+      expect(ActiveRecord::Base.connection).to receive(:exec_query).with(
+        "CALL simple_reporting.add_shard_to_table('2023-06', 'reporting_patient_states')"
+      ).ordered
+      subject.perform(reporting_month, table_name)
+    end
   end
 end

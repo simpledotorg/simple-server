@@ -289,6 +289,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     create(:appointment, patient: visit_with_no_bp_and_ltfu, recorded_at: jan_2020, facility: facility_1, user: user)
 
     allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
+    allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
     allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
     result = Timecop.freeze("October 1st 2021") do
       refresh_views
@@ -339,6 +340,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
       facility_1.update(enable_diabetes_management: true)
       facility_2.update(enable_diabetes_management: true)
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
       allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
     end
@@ -772,6 +774,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
 
     before {
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
       allow(Reports::OverduePatient).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
     }

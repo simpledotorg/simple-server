@@ -93,5 +93,16 @@ RSpec.describe Reports::View, {type: :model, reporting_spec: true} do
         klass.partitioned_refresh(refresh_month)
       end
     end
+
+    it "refreshes the partition in the reporting time zone" do
+      expect(ActiveRecord::Base.connection).to receive(:execute).with(
+        "SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'"
+      ).ordered
+      expect(ActiveRecord::Base.connection).to receive(:exec_query).with(
+        "CALL simple_reporting.add_shard_to_table('#{refresh_month}', '#{Reports::PatientState.table_name}')"
+      ).ordered
+
+      Reports::PatientState.partitioned_refresh(refresh_month)
+    end
   end
 end
