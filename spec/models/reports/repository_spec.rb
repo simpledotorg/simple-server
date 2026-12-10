@@ -52,6 +52,7 @@ RSpec.describe Reports::Repository, type: :model do
   context "counts and rates" do
     before {
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
     }
 
@@ -705,6 +706,7 @@ RSpec.describe Reports::Repository, type: :model do
       non_ltfu_patient = FactoryBot.create(:patient, assigned_facility: facility, recorded_at: "July 1st 2019 00:00:00 UTC", registration_user: user)
       create(:bp_with_encounter, recorded_at: "July 1st 2019 00:00:00", facility: facility, patient: non_ltfu_patient, user: user)
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
       refresh_views
 
@@ -730,6 +732,7 @@ RSpec.describe Reports::Repository, type: :model do
       missed_visit_2 = FactoryBot.create(:patient, assigned_facility: facility, recorded_at: "Jan 1st 2018 00:00:00 UTC", registration_user: user)
       create(:bp_with_encounter, :under_control, facility: facility, patient: missed_visit_2, recorded_at: "April 1st 2019 23:59:00 UTC")
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
       refresh_views
 
