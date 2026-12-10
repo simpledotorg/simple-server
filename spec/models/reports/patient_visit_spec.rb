@@ -144,4 +144,10 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
       expect(august_record.quarters_since_registration).to eq(1)
     end
   end
+
+  describe "#partitioned?" do
+    it "returns true" do
+      expect(described_class.partitioned?).to be(true)
+    end
+  end
 end
