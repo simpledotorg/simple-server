@@ -33,4 +33,12 @@ Each country is a separate deployment with its own database. The same code must 
 - **Feature flags**: Flipper state is per deployment.
 - **Locale files**: `config/locales/en_IN.yml`, `en_BD.yml`, `en_ET.yml`, `en_LK.yml`.
 
-Data migrations and cron entries run in every deployment, so guard them with `CountryConfig.current_country?("...")` and `SimpleServer.env.production?` as needed.
+Data migrations and cron entries run in every deployment, so they are guarded with `CountryConfig.current_country?("...")` and `SimpleServer.env.production?` as needed.
+
+## Country-specific code is debt
+
+Simple should be one product, with each deployment configured separately. A lot of behavior is still hardcoded per country instead: `current_country?` checks, values in `en_XX.yml` locale files, and per-country branches in jobs and views. Don't copy that pattern.
+
+- **New behavior that only some countries want goes behind a Flipper flag or a config value**, not a country check. The flag is then usable by any deployment.
+- **Untangle as you go.** When you touch country-specific code, move it to a flag or config if the change stays small. For example, #5817 replaced Sri Lanka-only diabetes chart wording in `en_LK.yml` with default wording shown to any deployment that enables `diabetes_who_standard_indicator`.
+- One-off data migrations and cron entries for a single deployment are the exception (see above).
