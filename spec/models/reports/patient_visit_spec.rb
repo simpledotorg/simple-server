@@ -11,14 +11,9 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
     end
   end
 
-  # The table function buckets dates using the session time zone, so refresh in the reporting
-  # time zone (as the old materialized view refresh did).
   def refresh_partitions_between(start_date = june_2021[:now], end_date = june_2021[:now])
-    ActiveRecord::Base.transaction do
-      ActiveRecord::Base.connection.execute("SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'")
-      ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
-        described_class.partitioned_refresh(refresh_month)
-      end
+    ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
+      described_class.partitioned_refresh(refresh_month)
     end
   end
 
@@ -165,6 +160,21 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
   describe "#materialized?" do
     it "returns false" do
       expect(described_class.materialized?).to be(false)
+    end
+  end
+
+  describe ".partitioned_refresh" do
+    it "buckets visits into months using the reporting time zone" do
+      patient = create(:patient, recorded_at: june_2021[:long_ago])
+      # Early on June 1st in the reporting time zone, which is still May 31st in UTC
+      appointment = create(:appointment, patient: patient, recorded_at: june_2021[:now] + 1.hour)
+
+      refresh_partitions_between(june_2021[:now] - 1.month, june_2021[:now])
+
+      with_reporting_time_zone do
+        expect(described_class.find_by(patient_id: patient.id, month_date: june_2021[:now]).visited_at).to eq(appointment.recorded_at)
+        expect(described_class.find_by(patient_id: patient.id, month_date: june_2021[:now] - 1.month).visited_at).to be_nil
+      end
     end
   end
 end
