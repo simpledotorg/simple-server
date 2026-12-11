@@ -18,9 +18,9 @@ RSpec.feature "Verify Dashboard", type: :feature do
     visit reports_regions_path
     login_page.do_login(owner.email, owner.password)
 
-    #
     # two organizations
-    expect(dashboard.all_elements(css: ".card").size).to eq(2)
+    # have_css waits for the dashboard to load; counting `.card` straight away could match the login card
+    expect(page).to have_css(".card.organization", count: 2)
     expect(page).to have_content("IHMI")
   end
 
