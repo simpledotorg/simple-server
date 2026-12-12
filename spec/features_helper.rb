@@ -25,6 +25,20 @@ module ChromeResetWithExplicitOrigin
 end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetWithExplicitOrigin)
 
+# Queries during form submission might pick elements from the older page (race
+# condition), triggering Chrome to raise `UnknownError: does not belong to the
+# document` errors when attempting to use the stale elements. Just retry with
+# the fresh page if that happens.
+module RetryNodeFromPreviousDocument
+  protected
+
+  def catch_error?(error, errors = nil)
+    super || (error.is_a?(Selenium::WebDriver::Error::UnknownError) &&
+      error.message.include?("does not belong to the document"))
+  end
+end
+Capybara::Node::Base.prepend(RetryNodeFromPreviousDocument)
+
 RSpec.configure do |config|
   config.include Devise::Test::IntegrationHelpers, type: :feature
 
