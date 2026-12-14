@@ -28,14 +28,9 @@ RSpec.describe Reports::Prescription, {type: :model, reporting_spec: true} do
     freeze_time_for_reporting_specs(example)
   end
 
-  # The table function buckets dates using the session time zone, so refresh in the reporting
-  # time zone (as the old materialized view refresh did).
   def refresh_partitions_between(start_date, end_date)
-    ActiveRecord::Base.transaction do
-      ActiveRecord::Base.connection.execute("SET LOCAL TIME ZONE '#{Period::REPORTING_TIME_ZONE}'")
-      ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
-        described_class.partitioned_refresh(refresh_month)
-      end
+    ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
+      described_class.partitioned_refresh(refresh_month)
     end
   end
 
