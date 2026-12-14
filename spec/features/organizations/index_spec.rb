@@ -21,7 +21,7 @@ RSpec.feature "Verify Dashboard", type: :feature do
     visit reports_regions_path
 
     # two organizations
-    expect(page).to have_css(".card", count: 2)
+    expect(page).to have_css(".card.organization", count: 2)
     expect(page).to have_content("IHMI")
   end
 
