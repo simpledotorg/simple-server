@@ -49,3 +49,7 @@ yarn-debug.log*
 # OS generated files
 .DS_Store
 .DS_Store?
+
+# Agents
+CLAUDE.local.md
+.claude/settings.local.json
