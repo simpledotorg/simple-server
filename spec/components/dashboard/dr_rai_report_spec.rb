@@ -298,7 +298,7 @@ RSpec.describe Dashboard::DrRaiReport, type: :component do
       render_inline(described_class.new(periods, facility_region.slug,
         default_options.merge(selected_quarter: q2_2024)))
 
-      statins = page.find("#dr-rai--sidebar button.advancer", text: "Prescribe statins for diabetes patients 40y+")
+      statins = page.find("#dr-rai--sidebar button.advancer", text: "Prescribe statins for diabetes patients ≥40y")
       contact_overdue = page.find("#dr-rai--sidebar button.advancer", text: "Contact overdue patients")
       expect(statins["data-indicator-goal-relative-to-previous"]).to eq("true")
       expect(statins["data-indicator-previous-numerator"]).to eq("27")
