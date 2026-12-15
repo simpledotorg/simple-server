@@ -35,7 +35,7 @@ RSpec.describe Reports::PatientVisit, {type: :model, reporting_spec: true} do
   describe "visited_facility_ids" do
     it "aggregates all the facilities visited in a given month, but uses only latest encounter" do
       patient = create(:patient, recorded_at: june_2021[:now])
-      bp = create(:bp_with_encounter, patient: patient, recorded_at: june_2021[:now] + 1.minute)
+      bp = create(:bp_with_encounter, patient: patient, recorded_at: june_2021[:now] + 1.day)
       blood_sugar = create(:blood_sugar_with_encounter, patient: patient, recorded_at: june_2021[:now])
       prescription_drug = create(:prescription_drug, patient: patient, recorded_at: june_2021[:now])
       appointment = create(:appointment, patient: patient, recorded_at: june_2021[:now])
