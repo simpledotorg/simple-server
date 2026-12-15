@@ -1,10 +1,4 @@
 class UpdateReportingPatientVisitsTableFunctionSetBased < ActiveRecord::Migration[6.1]
-  # The previous version ran three LATERAL "latest row per patient" lookups for every patient,
-  # which is random I/O that gets very slow on a cold cache. This version finds the latest
-  # encounter, prescription drug and appointment per patient in one pass over each table and
-  # hash-joins them. Month boundaries are compared as ranges instead of to_char strings.
-  # Index scans are off inside the function: with random_page_cost tuned for SSDs, the planner
-  # otherwise reads each whole table through its patient_id index, which is random I/O again.
   def up
     execute <<~SQL
       CREATE OR REPLACE FUNCTION simple_reporting.reporting_patient_visits_table_function(date) RETURNS SETOF simple_reporting.reporting_patient_visits
