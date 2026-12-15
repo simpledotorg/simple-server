@@ -29,7 +29,7 @@ module DrRai
     end
 
     def unit
-      "patients"
+      "patients with diabetes ≥40y"
     end
 
     def action_passive
