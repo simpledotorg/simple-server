@@ -37,7 +37,7 @@ module DrRai
     end
 
     def unit
-      "patients"
+      "patients with uncontrolled BP"
     end
 
     def is_supported?(region)
