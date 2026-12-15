@@ -38,6 +38,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, :hypertensive, facility: facility_1, patient: patient, recorded_at: 15.days.ago)
       end
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today, Date.today + 2.years))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today, Date.today + 2.years))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today, Date.today + 2.years))
     end
 
@@ -117,6 +118,7 @@ describe Reports::RegionSummarySchema, type: :model do
 
         allow(Reports::FacilityAppointmentScheduledDays).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(4.month.ago.to_date, Date.today))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(4.month.ago.to_date, Date.today))
+        allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(4.month.ago.to_date, Date.today))
         refresh_views
 
         schema = described_class.new(Region.where(id: facility.region), periods: range)
@@ -275,6 +277,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -305,6 +308,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -328,6 +332,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -351,6 +356,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -374,6 +380,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -395,6 +402,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -416,6 +424,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -440,6 +449,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients[4], facility: facility_1, recorded_at: jan_2020 + 2.months)
           create(:blood_sugar, :with_encounter, :hba1c, :bs_below_200, patient: facility_1_patients[5], facility: facility_1, recorded_at: jan_2020 + 2.months)
           allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+          allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
           allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
           refresh_views
           schema = described_class.new([facility_1.region, region], periods: range)
@@ -474,6 +484,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_200_to_300, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -510,6 +521,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -546,6 +558,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2020.to_date + 6.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2020.to_date + 6.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2020.to_date + 6.months))
         refresh_views
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -610,6 +623,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:appointment, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 6.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 6.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 6.months))
         refresh_views
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -640,6 +654,7 @@ describe Reports::RegionSummarySchema, type: :model do
     describe "diabetes_treatment_outcome_breakdown_rates" do
       before {
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
       }
 
@@ -737,6 +752,7 @@ describe Reports::RegionSummarySchema, type: :model do
     describe "diabetes_treatment_outcome_breakdown_counts" do
       before {
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 4.months))
       }
 
@@ -845,6 +861,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
         refresh_views
 
@@ -880,6 +897,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_over_300, patient: facility_2_patients.fourth, facility: facility_2, recorded_at: jan_2020 + 3.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 7.months))
         refresh_views
 
@@ -942,6 +960,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 115, diastolic: 70, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -971,6 +990,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 110, diastolic: 65, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -999,6 +1019,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -1024,6 +1045,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
           allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
+          allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
           allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
           refresh_views
 
@@ -1051,6 +1073,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
         refresh_views
 
@@ -1076,6 +1099,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
           allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
+          allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
           allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months))
           refresh_views
 
@@ -1111,6 +1135,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:prescription_drug, name: "Simvastatin", patient: facility_1_patients.second, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
 
         allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
+        allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
         allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
         refresh_views
 
@@ -1141,6 +1166,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:prescription_drug, name: "Simvastatin", patient: facility_1_patients.second, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
 
           allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
+          allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
           allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(may_2025.to_date, (june_2025_date + 1.month).to_date))
           refresh_views
 
@@ -1231,6 +1257,7 @@ describe Reports::RegionSummarySchema, type: :model do
 
     before {
       allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 3.months, Date.today))
+      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 3.months, Date.today))
       allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 3.months, Date.today))
       allow(Reports::OverduePatient).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 3.months, Date.today))
     }

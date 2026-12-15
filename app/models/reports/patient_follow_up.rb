@@ -13,6 +13,10 @@ module Reports
     scope :with_hypertension, -> { where(hypertension: MedicalHistory::MEDICAL_HISTORY_ANSWERS[:yes]) }
 
     def self.materialized?
+      false
+    end
+
+    def self.partitioned?
       true
     end
   end

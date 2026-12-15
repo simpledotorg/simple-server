@@ -19,24 +19,36 @@ RSpec.feature "test medication list detail page functionality", type: :feature d
   context "medication list show page" do
     it "edit medication list" do
       medication_list.select_medication_list(medication_list_1.name)
+      expect(page).to have_current_path(admin_protocol_path(medication_list_1))
 
       medication_list_show.click_edit_medication_list_button
+      expect(page).to have_current_path(edit_admin_protocol_path(medication_list_1))
+      expect(page).to have_field("medication_list_follow_up_days")
+
       medication_list_update.update_medication_list_followup_days("10")
 
       # assertion
-      medication_list_show.verify_successful_message("Medication list was successfully updated")
-      medication_list_show.verify_updated_followup_days("10")
+      expect(page).to have_current_path(admin_protocol_path(medication_list_1))
+      expect(page).to have_css("div.alert-primary", text: "Medication list was successfully updated")
+      expect(page).to have_selector(:id, "Follow up days", text: "10 days")
+      expect(medication_list_1.reload.follow_up_days).to eq(10)
+
       medication_list_show.click_message_cross_button
+      expect(page).to have_no_css("div.alert-primary")
     end
 
     it "should create new medication" do
       medication_list.select_medication_list(medication_list_1.name)
+      expect(page).to have_current_path(admin_protocol_path(medication_list_1))
 
       medication_list_show.click_new_medication_button
+      expect(page).to have_current_path(new_admin_protocol_protocol_drug_path(medication_list_1))
+      expect(page).to have_field("medication_name")
+
       new_medication.add_new_medication("test_drug", "10mg", "AXDSC")
 
       # assertion
-      medication_list_show.verify_successful_message("Medication was successfully created")
+      expect(page).to have_css("div.alert-primary", text: "Medication was successfully created")
       expect(page).to have_content("test_drug")
     end
 
