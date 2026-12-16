@@ -264,4 +264,16 @@ RSpec.describe Reports::FacilityAppointmentScheduledDays, {type: :model, reporti
       expect(described_class.materialized?).to be(false)
     end
   end
+
+  describe "table function" do
+    it "runs with nested loops disabled" do
+      proconfig = ActiveRecord::Base.connection.select_value(<<~SQL)
+        SELECT array_to_string(proconfig, ',')
+        FROM pg_proc
+        WHERE oid = 'simple_reporting.reporting_facility_appointment_scheduled_days_table_function(date)'::regprocedure
+      SQL
+
+      expect(proconfig).to include("enable_nestloop=off")
+    end
+  end
 end

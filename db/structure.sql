@@ -1753,6 +1753,7 @@ PARTITION BY LIST (month_date);
 
 CREATE OR REPLACE FUNCTION simple_reporting.reporting_facility_appointment_scheduled_days_table_function(date) RETURNS SETOF simple_reporting.reporting_facility_appointment_scheduled_days
 LANGUAGE plpgsql
+SET enable_nestloop TO 'off'
 AS $_$
 BEGIN
 RETURN QUERY
@@ -9815,6 +9816,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261209100200'),
 ('20261209100300'),
 ('20261210100000'),
-('20261215100000');
+('20261215100000'),
+('20261216100000');
 
 
