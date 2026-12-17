@@ -26,7 +26,6 @@ namespace :reporting do
       materialized_patient_summaries
       reporting_patient_blood_pressures
       reporting_patient_blood_sugars
-      reporting_overdue_calls
       reporting_patient_visits
       reporting_prescriptions
       reporting_patient_follow_ups
