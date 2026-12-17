@@ -5863,41 +5863,10 @@ CREATE VIEW public.reporting_facility_monthly_follow_ups_and_registrations AS SE
 
 
 --
--- Name: reporting_overdue_calls; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_overdue_calls; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_overdue_calls AS
- SELECT DISTINCT ON (a.patient_id, cal.month_date) cal.month_date,
-    cal.month_string,
-    cal.month,
-    cal.quarter,
-    cal.year,
-    timezone('UTC'::text, timezone('UTC'::text, cr.device_created_at)) AS call_result_created_at,
-    cr.id AS call_result_id,
-    cr.user_id,
-    a.id AS appointment_id,
-    a.facility_id AS appointment_facility_id,
-    a.patient_id,
-    appointment_facility.facility_size AS appointment_facility_size,
-    appointment_facility.facility_type AS appointment_facility_type,
-    appointment_facility.facility_region_slug AS appointment_facility_slug,
-    appointment_facility.facility_region_id AS appointment_facility_region_id,
-    appointment_facility.block_slug AS appointment_block_slug,
-    appointment_facility.block_region_id AS appointment_block_region_id,
-    appointment_facility.district_slug AS appointment_district_slug,
-    appointment_facility.district_region_id AS appointment_district_region_id,
-    appointment_facility.state_slug AS appointment_state_slug,
-    appointment_facility.state_region_id AS appointment_state_region_id,
-    appointment_facility.organization_slug AS appointment_organization_slug,
-    appointment_facility.organization_region_id AS appointment_organization_region_id
-   FROM (((public.call_results cr
-     JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, cr.device_created_at)), 'YYYY-MM'::text) = to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
-     JOIN public.appointments a ON (((cr.appointment_id = a.id) AND (a.deleted_at IS NULL))))
-     JOIN public.patients p ON (p.id = a.patient_id AND ((p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL)))
-     JOIN public.reporting_facilities appointment_facility ON ((a.facility_id = appointment_facility.facility_id)))
-  WHERE (cr.deleted_at IS NULL)
-  ORDER BY a.patient_id, cal.month_date, cr.device_created_at DESC
-  WITH NO DATA;
+CREATE VIEW public.reporting_overdue_calls AS SELECT * FROM simple_reporting.reporting_overdue_calls;
 
 
 --
@@ -8497,20 +8466,6 @@ CREATE UNIQUE INDEX index_organizations_on_slug ON public.organizations USING bt
 
 
 --
--- Name: index_overdue_calls_appointment_facility; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_overdue_calls_appointment_facility ON public.reporting_overdue_calls USING btree (appointment_facility_region_id);
-
-
---
--- Name: index_overdue_calls_call_result_created_at; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_overdue_calls_call_result_created_at ON public.reporting_overdue_calls USING btree (call_result_created_at);
-
-
---
 -- Name: index_patient_attributes_on_patient_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8929,12 +8884,6 @@ CREATE INDEX index_users_on_teleconsultation_phone_number ON public.users USING 
 
 CREATE UNIQUE INDEX medicine_purposes_unique_name ON public.medicine_purposes USING btree (name);
 
-
---
--- Name: overdue_calls_month_date_patient_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX overdue_calls_month_date_patient_id ON public.reporting_overdue_calls USING btree (month_date, patient_id);
 
 --
 -- Name: patient_blood_pressures_patient_id_month_date; Type: INDEX; Schema: public; Owner: -
@@ -9817,6 +9766,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261209100300'),
 ('20261210100000'),
 ('20261215100000'),
-('20261216100000');
+('20261216100000'),
+('20261217100000');
 
 
