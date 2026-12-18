@@ -13,6 +13,16 @@ describe Reports::PatientBloodSugar, {type: :model, reporting_spec: true} do
     with_reporting_time_zone { example.run }
   end
 
+  before do
+    stub_refresh_months(june_2021[:six_months_ago].to_date, Date.today, described_class)
+  end
+
+  def refresh_partitions_between(start_date, end_date = start_date)
+    ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date).each do |refresh_month|
+      described_class.partitioned_refresh(refresh_month)
+    end
+  end
+
   it "has the latest blood sugar details for every month a patient has their blood sugar measured" do
     patient = create(:patient)
     blood_sugar_1 = create(:blood_sugar, patient: patient, recorded_at: 6.months.ago)
@@ -227,7 +237,7 @@ describe Reports::PatientBloodSugar, {type: :model, reporting_spec: true} do
       patient = create(:patient, recorded_at: Date.new(2024, 5, 1), diagnosed_confirmed_at: Date.new(2024, 6, 1))
       create(:blood_sugar, patient: patient, recorded_at: Date.new(2024, 5, 1))
       create(:blood_sugar, patient: patient, recorded_at: Date.new(2024, 6, 1))
-      refresh_views
+      refresh_partitions_between(Date.new(2024, 6, 1), Date.new(2024, 8, 1))
       june_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 6, 1))
       july_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 7, 1))
       august_record = described_class.find_by(patient_id: patient.id, month_date: Date.new(2024, 8, 1))
@@ -238,6 +248,18 @@ describe Reports::PatientBloodSugar, {type: :model, reporting_spec: true} do
       expect(june_record.quarters_since_registration).to eq(0)
       expect(july_record.quarters_since_registration).to eq(1)
       expect(august_record.quarters_since_registration).to eq(1)
+    end
+  end
+
+  describe "#partitioned?" do
+    it "returns true" do
+      expect(described_class.partitioned?).to be(true)
+    end
+  end
+
+  describe "#materialized?" do
+    it "returns false" do
+      expect(described_class.materialized?).to be(false)
     end
   end
 end
