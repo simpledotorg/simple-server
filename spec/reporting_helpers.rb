@@ -20,6 +20,13 @@ module ReportingHelpers
     refresh_months.uniq
   end
 
+  def stub_refresh_months(start_date, end_date, *models)
+    refresh_months = ReportingHelpers.get_refresh_months_between_dates(start_date.to_date, end_date.to_date)
+    models.each do |model|
+      allow(model).to receive(:get_refresh_months).and_return(refresh_months)
+    end
+  end
+
   def reporting_dates(year = Date.today.year, month = Date.today.month)
     # We explicitly set the times in the reporting TZ here, but don't use the block helper because its a hassle w/
     # all the local vars we need

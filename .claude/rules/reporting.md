@@ -96,11 +96,12 @@ Already partitioned (the `simple_reporting` table, the function, and the `public
 | `reporting_patient_follow_ups` | `Reports::PatientFollowUp` | #5871 / #5874 |
 | `reporting_prescriptions` | `Reports::Prescription` and `Reports::Prescriptions` (both point at the same table) | #5875 / #5878 |
 | `reporting_patient_visits` | `Reports::PatientVisit` | #5899 / #5900 |
+| `reporting_overdue_calls` | `Reports::OverdueCalls` | #5899 / #5903 |
 | `reporting_patient_prescriptions` | none (used from Metabase) | #5769. Partitioned from the start. It isn't in `RefreshReportingViews`; a monthly cron refreshes its last 3 months |
 
 Still materialized views:
 
-- `reporting_patient_blood_pressures`, `reporting_patient_blood_sugars`, `reporting_quarterly_facility_states`, `reporting_facility_daily_follow_ups_and_registrations` (the last one is also refreshed several times a day by `db:refresh_daily_follow_ups_and_registrations`).
+- `reporting_patient_blood_pressures`, `reporting_quarterly_facility_states`, `reporting_facility_daily_follow_ups_and_registrations` (the last one is also refreshed several times a day by `db:refresh_daily_follow_ups_and_registrations`).
 - V1 views: `latest_blood_pressures_per_patient_per_months`, `latest_blood_pressures_per_patients`, `blood_pressures_per_facility_per_days`, `materialized_patient_summaries`.
 - `latest_blood_pressures_per_patient_per_quarters` and `patient_registrations_per_day_per_facilities` are not in `RefreshReportingViews`, and no scheduled refresh for them was found.
 
