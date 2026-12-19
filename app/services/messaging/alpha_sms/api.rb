@@ -1,5 +1,5 @@
 class Messaging::AlphaSms::Api
-  HOST = "api.sms.bd"
+  HOST = "api.sms.net.bd"
   URL_PATHS = {
     send_sms: "/sendsms",
     request_report: "/report/request",

@@ -1753,6 +1753,7 @@ PARTITION BY LIST (month_date);
 
 CREATE OR REPLACE FUNCTION simple_reporting.reporting_facility_appointment_scheduled_days_table_function(date) RETURNS SETOF simple_reporting.reporting_facility_appointment_scheduled_days
 LANGUAGE plpgsql
+SET enable_nestloop TO 'off'
 AS $_$
 BEGIN
 RETURN QUERY
@@ -2058,6 +2059,375 @@ RETURN QUERY
       WHERE ((actual.patient_id = p.id) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_created_at)), 'YYYY-MM'::text) <= p.month_string) AND (actual.deleted_at IS NULL) AND ((actual.is_deleted = false) OR ((actual.is_deleted = true) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_updated_at)), 'YYYY-MM'::text) > p.month_string))))
       ORDER BY clean.medicine, actual.device_created_at DESC) prescriptions ON (true))
   GROUP BY p.id, p.month_date;
+END;
+$_$;
+
+--
+-- Name: reporting_patient_visits; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_patient_visits (
+  patient_id uuid,
+  month_date date,
+  month double precision,
+  quarter double precision,
+  year double precision,
+  month_string text,
+  quarter_string text,
+  assigned_facility_id uuid,
+  registration_facility_id uuid,
+  patient_recorded_at timestamp without time zone,
+  encounter_id uuid,
+  encounter_facility_id uuid,
+  encounter_recorded_at timestamp without time zone,
+  prescription_drug_id uuid,
+  prescription_drug_facility_id uuid,
+  prescription_drug_recorded_at timestamp without time zone,
+  appointment_id uuid,
+  appointment_creation_facility_id uuid,
+  appointment_recorded_at timestamp without time zone,
+  visited_facility_ids uuid[],
+  visited_at timestamp without time zone,
+  months_since_registration double precision,
+  quarters_since_registration double precision,
+  months_since_visit double precision,
+  quarters_since_visit double precision
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_patient_visits_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_patient_visits_table_function(date) RETURNS SETOF simple_reporting.reporting_patient_visits
+LANGUAGE plpgsql
+SET enable_indexscan TO 'off'
+AS $_$
+DECLARE
+  month_end_date date := ($1 + interval '1 month')::date;
+  month_end_utc timestamp := timezone('UTC'::text, timezone(current_setting('TIMEZONE'::text), ($1 + interval '1 month')::timestamp without time zone));
+BEGIN
+RETURN QUERY
+  WITH p AS (
+    SELECT p_1.id,
+      p_1.registration_facility_id,
+      p_1.assigned_facility_id,
+      p_1.diagnosed_confirmed_at,
+      cal.month_date,
+      cal.month,
+      cal.quarter,
+      cal.year,
+      cal.month_string,
+      cal.quarter_string
+    FROM public.patients p_1
+    JOIN public.reporting_months cal ON cal.month_date = $1
+    WHERE p_1.deleted_at IS NULL
+      AND p_1.diagnosed_confirmed_at IS NOT NULL
+      AND p_1.diagnosed_confirmed_at < month_end_utc
+  ),
+  e AS (
+    SELECT DISTINCT ON (encounters.patient_id) encounters.patient_id,
+      timezone('UTC'::text, timezone(current_setting('TIMEZONE'::text), (encounters.encountered_on)::timestamp without time zone)) AS recorded_at,
+      encounters.id,
+      encounters.facility_id
+    FROM public.encounters
+    WHERE encounters.deleted_at IS NULL
+      AND encounters.encountered_on < month_end_date
+    ORDER BY encounters.patient_id, encounters.encountered_on DESC, encounters.device_created_at DESC, encounters.id
+  ),
+  pd AS (
+    SELECT DISTINCT ON (prescription_drugs.patient_id) prescription_drugs.patient_id,
+      prescription_drugs.device_created_at AS recorded_at,
+      prescription_drugs.id,
+      prescription_drugs.facility_id
+    FROM public.prescription_drugs
+    WHERE prescription_drugs.deleted_at IS NULL
+      AND prescription_drugs.device_created_at < month_end_utc
+    ORDER BY prescription_drugs.patient_id, prescription_drugs.device_created_at DESC, prescription_drugs.id
+  ),
+  app AS (
+    SELECT DISTINCT ON (appointments.patient_id) appointments.patient_id,
+      appointments.device_created_at AS recorded_at,
+      appointments.id,
+      appointments.creation_facility_id
+    FROM public.appointments
+    WHERE appointments.deleted_at IS NULL
+      AND appointments.device_created_at < month_end_utc
+    ORDER BY appointments.patient_id, appointments.device_created_at DESC, appointments.id
+  )
+  SELECT p.id AS patient_id,
+    p.month_date,
+    p.month,
+    p.quarter,
+    p.year,
+    p.month_string,
+    p.quarter_string,
+    p.assigned_facility_id,
+    p.registration_facility_id,
+    timezone('UTC'::text, timezone('UTC'::text, p.diagnosed_confirmed_at)) AS patient_recorded_at,
+    e.id AS encounter_id,
+    e.facility_id AS encounter_facility_id,
+    timezone('UTC'::text, timezone('UTC'::text, e.recorded_at)) AS encounter_recorded_at,
+    pd.id AS prescription_drug_id,
+    pd.facility_id AS prescription_drug_facility_id,
+    timezone('UTC'::text, timezone('UTC'::text, pd.recorded_at)) AS prescription_drug_recorded_at,
+    app.id AS appointment_id,
+    app.creation_facility_id AS appointment_creation_facility_id,
+    timezone('UTC'::text, timezone('UTC'::text, app.recorded_at)) AS appointment_recorded_at,
+    array_remove(ARRAY[
+        CASE
+            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, e.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN e.facility_id
+            ELSE NULL::uuid
+        END,
+        CASE
+            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, pd.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN pd.facility_id
+            ELSE NULL::uuid
+        END,
+        CASE
+            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, app.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN app.creation_facility_id
+            ELSE NULL::uuid
+        END], NULL::uuid) AS visited_facility_ids,
+    timezone('UTC'::text, timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))) AS visited_at,
+    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at)))) * (12)::double precision) + (p.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at))))) AS months_since_registration,
+    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at)))) * (4)::double precision) + (p.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at))))) AS quarters_since_registration,
+    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))))) * (12)::double precision) + (p.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at)))))) AS months_since_visit,
+    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))))) * (4)::double precision) + (p.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at)))))) AS quarters_since_visit
+  FROM p
+  LEFT JOIN e ON e.patient_id = p.id
+  LEFT JOIN pd ON pd.patient_id = p.id
+  LEFT JOIN app ON app.patient_id = p.id;
+END;
+$_$;
+
+--
+-- Name: reporting_patient_blood_pressures; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_patient_blood_pressures (
+  month_date date,
+  month double precision,
+  quarter double precision,
+  year double precision,
+  month_string text,
+  quarter_string text,
+  blood_pressure_recorded_at timestamp without time zone,
+  blood_pressure_id uuid,
+  patient_id uuid,
+  systolic integer,
+  diastolic integer,
+  blood_pressure_facility_id uuid,
+  patient_registered_at timestamp without time zone,
+  patient_assigned_facility_id uuid,
+  patient_registration_facility_id uuid,
+  months_since_registration double precision,
+  quarters_since_registration double precision,
+  months_since_bp double precision,
+  quarters_since_bp double precision
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_patient_blood_pressures_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_patient_blood_pressures_table_function(date) RETURNS SETOF simple_reporting.reporting_patient_blood_pressures
+LANGUAGE plpgsql
+AS $_$
+BEGIN
+RETURN QUERY
+  SELECT DISTINCT ON (bp.patient_id, cal.month_date) cal.month_date,
+    cal.month,
+    cal.quarter,
+    cal.year,
+    cal.month_string,
+    cal.quarter_string,
+    timezone('UTC'::text, timezone('UTC'::text, bp.recorded_at)) AS blood_pressure_recorded_at,
+    bp.id AS blood_pressure_id,
+    bp.patient_id,
+    bp.systolic,
+    bp.diastolic,
+    bp.facility_id AS blood_pressure_facility_id,
+    timezone('UTC'::text, timezone('UTC'::text, p.diagnosed_confirmed_at)) AS patient_registered_at,
+    p.assigned_facility_id AS patient_assigned_facility_id,
+    p.registration_facility_id AS patient_registration_facility_id,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS months_since_registration,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS quarters_since_registration,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at))))) AS months_since_bp,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at))))) AS quarters_since_bp
+  FROM ((public.blood_pressures bp
+    JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bp.recorded_at)), 'YYYY-MM'::text) <= to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
+    JOIN public.patients p ON (((bp.patient_id = p.id) AND (p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL))))
+  WHERE (bp.deleted_at IS NULL)
+    AND cal.month_date = $1
+  ORDER BY bp.patient_id, cal.month_date, bp.recorded_at DESC;
+END;
+$_$;
+
+--
+-- Name: reporting_patient_blood_sugars; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_patient_blood_sugars (
+  month_date date,
+  month double precision,
+  quarter double precision,
+  year double precision,
+  month_string text,
+  quarter_string text,
+  blood_sugar_recorded_at timestamp without time zone,
+  blood_sugar_id uuid,
+  patient_id uuid,
+  blood_sugar_type character varying,
+  blood_sugar_value numeric,
+  blood_sugar_facility_id uuid,
+  blood_sugar_risk_state text,
+  patient_registered_at timestamp without time zone,
+  patient_assigned_facility_id uuid,
+  patient_registration_facility_id uuid,
+  months_since_registration double precision,
+  quarters_since_registration double precision,
+  months_since_bs double precision,
+  quarters_since_bs double precision
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_patient_blood_sugars_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_patient_blood_sugars_table_function(date) RETURNS SETOF simple_reporting.reporting_patient_blood_sugars
+LANGUAGE plpgsql
+AS $_$
+BEGIN
+RETURN QUERY
+  SELECT DISTINCT ON (bs.patient_id, cal.month_date) cal.month_date,
+    cal.month,
+    cal.quarter,
+    cal.year,
+    cal.month_string,
+    cal.quarter_string,
+    timezone('UTC'::text, timezone('UTC'::text, bs.recorded_at)) AS blood_sugar_recorded_at,
+    bs.id AS blood_sugar_id,
+    bs.patient_id,
+    bs.blood_sugar_type,
+    bs.blood_sugar_value,
+    bs.facility_id AS blood_sugar_facility_id,
+        CASE
+            WHEN (((bs.blood_sugar_type)::text = 'random'::text) OR ((bs.blood_sugar_type)::text = 'post_prandial'::text)) THEN
+            CASE
+                WHEN (bs.blood_sugar_value < 200.0) THEN 'bs_below_200'::text
+                WHEN ((bs.blood_sugar_value >= 200.0) AND (bs.blood_sugar_value < 300.0)) THEN 'bs_200_to_300'::text
+                WHEN (bs.blood_sugar_value >= 300.0) THEN 'bs_over_300'::text
+                ELSE NULL::text
+            END
+            WHEN ((bs.blood_sugar_type)::text = 'fasting'::text) THEN
+            CASE
+                WHEN (bs.blood_sugar_value < 126.0) THEN 'bs_below_200'::text
+                WHEN ((bs.blood_sugar_value >= 126.0) AND (bs.blood_sugar_value < 200.0)) THEN 'bs_200_to_300'::text
+                WHEN (bs.blood_sugar_value >= 200.0) THEN 'bs_over_300'::text
+                ELSE NULL::text
+            END
+            WHEN ((bs.blood_sugar_type)::text = 'hba1c'::text) THEN
+            CASE
+                WHEN (bs.blood_sugar_value < 7.0) THEN 'bs_below_200'::text
+                WHEN ((bs.blood_sugar_value >= 7.0) AND (bs.blood_sugar_value < 9.0)) THEN 'bs_200_to_300'::text
+                WHEN (bs.blood_sugar_value >= 9.0) THEN 'bs_over_300'::text
+                ELSE NULL::text
+            END
+            ELSE NULL::text
+        END AS blood_sugar_risk_state,
+    timezone('UTC'::text, timezone('UTC'::text, p.diagnosed_confirmed_at)) AS patient_registered_at,
+    p.assigned_facility_id AS patient_assigned_facility_id,
+    p.registration_facility_id AS patient_registration_facility_id,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS months_since_registration,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS quarters_since_registration,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))))) AS months_since_bs,
+    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))))) AS quarters_since_bs
+  FROM ((public.blood_sugars bs
+    JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text) <= to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
+    JOIN public.patients p ON (((bs.patient_id = p.id) AND (p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL))))
+  WHERE (bs.deleted_at IS NULL)
+    AND cal.month_date = $1
+  ORDER BY bs.patient_id, cal.month_date, bs.recorded_at DESC;
+END;
+$_$;
+
+--
+-- Name: reporting_overdue_calls; Type: TABLE; Schema: simple_reporting; Owner: -
+--
+
+CREATE TABLE IF NOT EXISTS simple_reporting.reporting_overdue_calls (
+  month_date date,
+  month_string text,
+  month double precision,
+  quarter double precision,
+  year double precision,
+  call_result_created_at timestamp without time zone,
+  call_result_id uuid,
+  user_id uuid,
+  appointment_id uuid,
+  appointment_facility_id uuid,
+  patient_id uuid,
+  appointment_facility_size character varying,
+  appointment_facility_type character varying,
+  appointment_facility_slug character varying,
+  appointment_facility_region_id uuid,
+  appointment_block_slug character varying,
+  appointment_block_region_id uuid,
+  appointment_district_slug character varying,
+  appointment_district_region_id uuid,
+  appointment_state_slug character varying,
+  appointment_state_region_id uuid,
+  appointment_organization_slug character varying,
+  appointment_organization_region_id uuid
+)
+PARTITION BY LIST (month_date);
+
+--
+-- Name: reporting_overdue_calls_table_function(date); Type: FUNCTION; Schema: simple_reporting; Owner: -
+--
+
+CREATE OR REPLACE FUNCTION simple_reporting.reporting_overdue_calls_table_function(date) RETURNS SETOF simple_reporting.reporting_overdue_calls
+LANGUAGE plpgsql
+AS $_$
+DECLARE
+  month_start_utc timestamp := timezone('UTC'::text, timezone(( SELECT current_setting('TIMEZONE'::text)), date_trunc('month'::text, $1)::timestamp));
+  month_end_utc timestamp := timezone('UTC'::text, timezone(( SELECT current_setting('TIMEZONE'::text)), (date_trunc('month'::text, $1) + interval '1 month')::timestamp));
+BEGIN
+RETURN QUERY
+  SELECT DISTINCT ON (a.patient_id, cal.month_date) cal.month_date,
+    cal.month_string,
+    cal.month,
+    cal.quarter,
+    cal.year,
+    timezone('UTC'::text, timezone('UTC'::text, cr.device_created_at)) AS call_result_created_at,
+    cr.id AS call_result_id,
+    cr.user_id,
+    a.id AS appointment_id,
+    a.facility_id AS appointment_facility_id,
+    a.patient_id,
+    appointment_facility.facility_size AS appointment_facility_size,
+    appointment_facility.facility_type AS appointment_facility_type,
+    appointment_facility.facility_region_slug AS appointment_facility_slug,
+    appointment_facility.facility_region_id AS appointment_facility_region_id,
+    appointment_facility.block_slug AS appointment_block_slug,
+    appointment_facility.block_region_id AS appointment_block_region_id,
+    appointment_facility.district_slug AS appointment_district_slug,
+    appointment_facility.district_region_id AS appointment_district_region_id,
+    appointment_facility.state_slug AS appointment_state_slug,
+    appointment_facility.state_region_id AS appointment_state_region_id,
+    appointment_facility.organization_slug AS appointment_organization_slug,
+    appointment_facility.organization_region_id AS appointment_organization_region_id
+  FROM (((public.call_results cr
+    JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, cr.device_created_at)), 'YYYY-MM'::text) = to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
+    JOIN public.appointments a ON (((cr.appointment_id = a.id) AND (a.deleted_at IS NULL))))
+    JOIN public.patients p ON (p.id = a.patient_id AND ((p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL)))
+    JOIN public.reporting_facilities appointment_facility ON ((a.facility_id = appointment_facility.facility_id)))
+  WHERE (cr.deleted_at IS NULL)
+    AND cal.month_date = $1
+    AND cr.device_created_at >= month_start_utc
+    AND cr.device_created_at < month_end_utc
+  ORDER BY a.patient_id, cal.month_date, cr.device_created_at DESC;
 END;
 $_$;
 
@@ -4830,59 +5200,10 @@ CREATE MATERIALIZED VIEW public.reporting_patient_blood_pressures AS
 
 
 --
--- Name: reporting_patient_blood_sugars; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_patient_blood_sugars; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_patient_blood_sugars AS
- SELECT DISTINCT ON (bs.patient_id, cal.month_date) cal.month_date,
-    cal.month,
-    cal.quarter,
-    cal.year,
-    cal.month_string,
-    cal.quarter_string,
-    timezone('UTC'::text, timezone('UTC'::text, bs.recorded_at)) AS blood_sugar_recorded_at,
-    bs.id AS blood_sugar_id,
-    bs.patient_id,
-    bs.blood_sugar_type,
-    bs.blood_sugar_value,
-    bs.facility_id AS blood_sugar_facility_id,
-        CASE
-            WHEN (((bs.blood_sugar_type)::text = 'random'::text) OR ((bs.blood_sugar_type)::text = 'post_prandial'::text)) THEN
-            CASE
-                WHEN (bs.blood_sugar_value < 200.0) THEN 'bs_below_200'::text
-                WHEN ((bs.blood_sugar_value >= 200.0) AND (bs.blood_sugar_value < 300.0)) THEN 'bs_200_to_300'::text
-                WHEN (bs.blood_sugar_value >= 300.0) THEN 'bs_over_300'::text
-                ELSE NULL::text
-            END
-            WHEN ((bs.blood_sugar_type)::text = 'fasting'::text) THEN
-            CASE
-                WHEN (bs.blood_sugar_value < 126.0) THEN 'bs_below_200'::text
-                WHEN ((bs.blood_sugar_value >= 126.0) AND (bs.blood_sugar_value < 200.0)) THEN 'bs_200_to_300'::text
-                WHEN (bs.blood_sugar_value >= 200.0) THEN 'bs_over_300'::text
-                ELSE NULL::text
-            END
-            WHEN ((bs.blood_sugar_type)::text = 'hba1c'::text) THEN
-            CASE
-                WHEN (bs.blood_sugar_value < 7.0) THEN 'bs_below_200'::text
-                WHEN ((bs.blood_sugar_value >= 7.0) AND (bs.blood_sugar_value < 9.0)) THEN 'bs_200_to_300'::text
-                WHEN (bs.blood_sugar_value >= 9.0) THEN 'bs_over_300'::text
-                ELSE NULL::text
-            END
-            ELSE NULL::text
-        END AS blood_sugar_risk_state,
-    timezone('UTC'::text, timezone('UTC'::text, p.diagnosed_confirmed_at)) AS patient_registered_at,
-    p.assigned_facility_id AS patient_assigned_facility_id,
-    p.registration_facility_id AS patient_registration_facility_id,
-    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS months_since_registration,
-    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, p.diagnosed_confirmed_at))))) AS quarters_since_registration,
-    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)))) * (12)::double precision) + (cal.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))))) AS months_since_bs,
-    (((cal.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)))) * (4)::double precision) + (cal.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at))))) AS quarters_since_bs
-   FROM ((public.blood_sugars bs
-     LEFT JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, bs.recorded_at)), 'YYYY-MM'::text) <= to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
-     JOIN public.patients p ON (((bs.patient_id = p.id) AND (p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL))))
-  WHERE (bs.deleted_at IS NULL)
-  ORDER BY bs.patient_id, cal.month_date, bs.recorded_at DESC
-  WITH NO DATA;
+CREATE VIEW public.reporting_patient_blood_sugars AS SELECT * FROM simple_reporting.reporting_patient_blood_sugars;
 
 
 --
@@ -4892,205 +5213,17 @@ CREATE MATERIALIZED VIEW public.reporting_patient_blood_sugars AS
 CREATE VIEW public.reporting_patient_follow_ups AS SELECT * FROM simple_reporting.reporting_patient_follow_ups;
 
 --
--- Name: reporting_patient_visits; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_patient_visits; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_patient_visits AS
- SELECT DISTINCT ON (p.id, p.month_date) p.id AS patient_id,
-    p.month_date,
-    p.month,
-    p.quarter,
-    p.year,
-    p.month_string,
-    p.quarter_string,
-    p.assigned_facility_id,
-    p.registration_facility_id,
-    timezone('UTC'::text, timezone('UTC'::text, p.diagnosed_confirmed_at)) AS patient_recorded_at,
-    e.id AS encounter_id,
-    e.facility_id AS encounter_facility_id,
-    timezone('UTC'::text, timezone('UTC'::text, e.recorded_at)) AS encounter_recorded_at,
-    pd.id AS prescription_drug_id,
-    pd.facility_id AS prescription_drug_facility_id,
-    timezone('UTC'::text, timezone('UTC'::text, pd.recorded_at)) AS prescription_drug_recorded_at,
-    app.id AS appointment_id,
-    app.creation_facility_id AS appointment_creation_facility_id,
-    timezone('UTC'::text, timezone('UTC'::text, app.recorded_at)) AS appointment_recorded_at,
-    array_remove(ARRAY[
-        CASE
-            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, e.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN e.facility_id
-            ELSE NULL::uuid
-        END,
-        CASE
-            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, pd.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN pd.facility_id
-            ELSE NULL::uuid
-        END,
-        CASE
-            WHEN (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, app.recorded_at)), 'YYYY-MM'::text) = p.month_string) THEN app.creation_facility_id
-            ELSE NULL::uuid
-        END], NULL::uuid) AS visited_facility_ids,
-    timezone('UTC'::text, timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))) AS visited_at,
-    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at)))) * (12)::double precision) + (p.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at))))) AS months_since_registration,
-    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at)))) * (4)::double precision) + (p.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p.diagnosed_confirmed_at))))) AS quarters_since_registration,
-    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))))) * (12)::double precision) + (p.month - date_part('month'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at)))))) AS months_since_visit,
-    (((p.year - date_part('year'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at))))) * (4)::double precision) + (p.quarter - date_part('quarter'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at)))))) AS quarters_since_visit
-   FROM (((( SELECT p_1.id,
-            p_1.full_name,
-            p_1.age,
-            p_1.gender,
-            p_1.date_of_birth,
-            p_1.status,
-            p_1.created_at,
-            p_1.updated_at,
-            p_1.address_id,
-            p_1.age_updated_at,
-            p_1.device_created_at,
-            p_1.device_updated_at,
-            p_1.test_data,
-            p_1.registration_facility_id,
-            p_1.registration_user_id,
-            p_1.deleted_at,
-            p_1.contacted_by_counsellor,
-            p_1.could_not_contact_reason,
-            p_1.recorded_at,
-            p_1.reminder_consent,
-            p_1.deleted_by_user_id,
-            p_1.deleted_reason,
-            p_1.assigned_facility_id,
-            p_1.diagnosed_confirmed_at,
-            cal.month_date,
-            cal.month,
-            cal.quarter,
-            cal.year,
-            cal.month_string,
-            cal.quarter_string
-           FROM (public.patients p_1
-             LEFT JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p_1.diagnosed_confirmed_at)), 'YYYY-MM'::text) <= cal.month_string)))) p
-     LEFT JOIN LATERAL ( SELECT timezone('UTC'::text, timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), (encounters.encountered_on)::timestamp without time zone)) AS recorded_at,
-            encounters.id,
-            encounters.facility_id,
-            encounters.patient_id,
-            encounters.encountered_on,
-            encounters.timezone_offset,
-            encounters.notes,
-            encounters.metadata,
-            encounters.device_created_at,
-            encounters.device_updated_at,
-            encounters.deleted_at,
-            encounters.created_at,
-            encounters.updated_at
-           FROM public.encounters
-          WHERE ((encounters.patient_id = p.id) AND (to_char((encounters.encountered_on)::timestamp with time zone, 'YYYY-MM'::text) <= p.month_string) AND (encounters.deleted_at IS NULL))
-          ORDER BY encounters.encountered_on DESC
-         LIMIT 1) e ON (true))
-     LEFT JOIN LATERAL ( SELECT prescription_drugs.device_created_at AS recorded_at,
-            prescription_drugs.id,
-            prescription_drugs.name,
-            prescription_drugs.rxnorm_code,
-            prescription_drugs.dosage,
-            prescription_drugs.device_created_at,
-            prescription_drugs.device_updated_at,
-            prescription_drugs.created_at,
-            prescription_drugs.updated_at,
-            prescription_drugs.patient_id,
-            prescription_drugs.facility_id,
-            prescription_drugs.is_protocol_drug,
-            prescription_drugs.is_deleted,
-            prescription_drugs.deleted_at,
-            prescription_drugs.user_id,
-            prescription_drugs.frequency,
-            prescription_drugs.duration_in_days,
-            prescription_drugs.teleconsultation_id
-           FROM public.prescription_drugs
-          WHERE ((prescription_drugs.patient_id = p.id) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, prescription_drugs.device_created_at)), 'YYYY-MM'::text) <= p.month_string) AND (prescription_drugs.deleted_at IS NULL))
-          ORDER BY prescription_drugs.device_created_at DESC
-         LIMIT 1) pd ON (true))
-     LEFT JOIN LATERAL ( SELECT appointments.device_created_at AS recorded_at,
-            appointments.id,
-            appointments.patient_id,
-            appointments.facility_id,
-            appointments.scheduled_date,
-            appointments.status,
-            appointments.cancel_reason,
-            appointments.device_created_at,
-            appointments.device_updated_at,
-            appointments.created_at,
-            appointments.updated_at,
-            appointments.remind_on,
-            appointments.agreed_to_visit,
-            appointments.deleted_at,
-            appointments.appointment_type,
-            appointments.user_id,
-            appointments.creation_facility_id
-           FROM public.appointments
-          WHERE ((appointments.patient_id = p.id) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, appointments.device_created_at)), 'YYYY-MM'::text) <= p.month_string) AND (appointments.deleted_at IS NULL))
-          ORDER BY appointments.device_created_at DESC
-         LIMIT 1) app ON (true))
-  WHERE (p.deleted_at IS NULL AND p.diagnosed_confirmed_at IS NOT NULL)
-  ORDER BY p.id, p.month_date, (timezone('UTC'::text, timezone('UTC'::text, GREATEST(e.recorded_at, pd.recorded_at, app.recorded_at)))) DESC
-  WITH NO DATA;
+CREATE VIEW public.reporting_patient_visits AS SELECT * FROM simple_reporting.reporting_patient_visits;
 
 
 --
--- Name: reporting_prescriptions; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_prescriptions; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_prescriptions AS
- SELECT p.id AS patient_id,
-    p.month_date,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Amlodipine'::text)), (0)::double precision) AS amlodipine,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Telmisartan'::text)), (0)::double precision) AS telmisartan,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Losartan Potassium'::text)), (0)::double precision) AS losartan,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Atenolol'::text)), (0)::double precision) AS atenolol,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Enalapril'::text)), (0)::double precision) AS enalapril,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Chlorthalidone'::text)), (0)::double precision) AS chlorthalidone,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE ((prescriptions.clean_name)::text = 'Hydrochlorothiazide'::text)), (0)::double precision) AS hydrochlorothiazide,
-    COALESCE(max(prescriptions.clean_dosage) FILTER (WHERE (((prescriptions.clean_name)::text <> ALL (ARRAY[('Amlodipine'::character varying)::text, ('Telmisartan'::character varying)::text, ('Losartan'::character varying)::text, ('Atenolol'::character varying)::text, ('Enalapril'::character varying)::text, ('Chlorthalidone'::character varying)::text, ('Hydrochlorothiazide'::character varying)::text])) AND (prescriptions.medicine_purpose_hypertension = true))), (0)::double precision) AS other_bp_medications
-   FROM (( SELECT p_1.id,
-            p_1.full_name,
-            p_1.age,
-            p_1.gender,
-            p_1.date_of_birth,
-            p_1.status,
-            p_1.created_at,
-            p_1.updated_at,
-            p_1.address_id,
-            p_1.age_updated_at,
-            p_1.device_created_at,
-            p_1.device_updated_at,
-            p_1.test_data,
-            p_1.registration_facility_id,
-            p_1.registration_user_id,
-            p_1.deleted_at,
-            p_1.contacted_by_counsellor,
-            p_1.could_not_contact_reason,
-            p_1.recorded_at,
-            p_1.reminder_consent,
-            p_1.deleted_by_user_id,
-            p_1.deleted_reason,
-            p_1.assigned_facility_id,
-            cal.month_date,
-            cal.month,
-            cal.quarter,
-            cal.year,
-            cal.month_string,
-            cal.quarter_string
-           FROM (public.patients p_1
-             LEFT JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('utc'::text, p_1.diagnosed_confirmed_at)), 'YYYY-MM'::text) <= cal.month_string)))
-          WHERE (p_1.deleted_at IS NULL AND p_1.diagnosed_confirmed_at IS NOT NULL)) p
-     LEFT JOIN LATERAL ( SELECT DISTINCT ON (clean.medicine) actual.name AS actual_name,
-            actual.dosage AS actual_dosage,
-            clean.medicine AS clean_name,
-            clean.dosage AS clean_dosage,
-            purpose.hypertension AS medicine_purpose_hypertension,
-            purpose.diabetes AS medicine_purpose_diabetes
-           FROM (((public.prescription_drugs actual
-             LEFT JOIN public.raw_to_clean_medicines raw ON (((lower(regexp_replace((raw.raw_name)::text, '\s+'::text, ''::text, 'g'::text)) = lower(regexp_replace((actual.name)::text, '\s+'::text, ''::text, 'g'::text))) AND (lower(regexp_replace((raw.raw_dosage)::text, '\s+'::text, ''::text, 'g'::text)) = lower(regexp_replace((actual.dosage)::text, '\s+'::text, ''::text, 'g'::text))))))
-             LEFT JOIN public.clean_medicine_to_dosages clean ON ((clean.rxcui = raw.rxcui)))
-             LEFT JOIN public.medicine_purposes purpose ON (((clean.medicine)::text = (purpose.name)::text)))
-          WHERE ((actual.patient_id = p.id) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_created_at)), 'YYYY-MM'::text) <= p.month_string) AND (actual.deleted_at IS NULL) AND ((actual.is_deleted = false) OR ((actual.is_deleted = true) AND (to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, actual.device_updated_at)), 'YYYY-MM'::text) > p.month_string))))
-          ORDER BY clean.medicine, actual.device_created_at DESC) prescriptions ON (true))
-  GROUP BY p.id, p.month_date
-  WITH NO DATA;
+CREATE OR REPLACE VIEW public.reporting_prescriptions AS SELECT * FROM simple_reporting.reporting_prescriptions;
 
 
 --
@@ -5681,41 +5814,10 @@ CREATE VIEW public.reporting_facility_monthly_follow_ups_and_registrations AS SE
 
 
 --
--- Name: reporting_overdue_calls; Type: MATERIALIZED VIEW; Schema: public; Owner: -
+-- Name: reporting_overdue_calls; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE MATERIALIZED VIEW public.reporting_overdue_calls AS
- SELECT DISTINCT ON (a.patient_id, cal.month_date) cal.month_date,
-    cal.month_string,
-    cal.month,
-    cal.quarter,
-    cal.year,
-    timezone('UTC'::text, timezone('UTC'::text, cr.device_created_at)) AS call_result_created_at,
-    cr.id AS call_result_id,
-    cr.user_id,
-    a.id AS appointment_id,
-    a.facility_id AS appointment_facility_id,
-    a.patient_id,
-    appointment_facility.facility_size AS appointment_facility_size,
-    appointment_facility.facility_type AS appointment_facility_type,
-    appointment_facility.facility_region_slug AS appointment_facility_slug,
-    appointment_facility.facility_region_id AS appointment_facility_region_id,
-    appointment_facility.block_slug AS appointment_block_slug,
-    appointment_facility.block_region_id AS appointment_block_region_id,
-    appointment_facility.district_slug AS appointment_district_slug,
-    appointment_facility.district_region_id AS appointment_district_region_id,
-    appointment_facility.state_slug AS appointment_state_slug,
-    appointment_facility.state_region_id AS appointment_state_region_id,
-    appointment_facility.organization_slug AS appointment_organization_slug,
-    appointment_facility.organization_region_id AS appointment_organization_region_id
-   FROM (((public.call_results cr
-     JOIN public.reporting_months cal ON ((to_char(timezone(( SELECT current_setting('TIMEZONE'::text) AS current_setting), timezone('UTC'::text, cr.device_created_at)), 'YYYY-MM'::text) = to_char((cal.month_date)::timestamp with time zone, 'YYYY-MM'::text))))
-     JOIN public.appointments a ON (((cr.appointment_id = a.id) AND (a.deleted_at IS NULL))))
-     JOIN public.patients p ON (p.id = a.patient_id AND ((p.deleted_at IS NULL) AND (p.diagnosed_confirmed_at IS NOT NULL)))
-     JOIN public.reporting_facilities appointment_facility ON ((a.facility_id = appointment_facility.facility_id)))
-  WHERE (cr.deleted_at IS NULL)
-  ORDER BY a.patient_id, cal.month_date, cr.device_created_at DESC
-  WITH NO DATA;
+CREATE VIEW public.reporting_overdue_calls AS SELECT * FROM simple_reporting.reporting_overdue_calls;
 
 
 --
@@ -8315,20 +8417,6 @@ CREATE UNIQUE INDEX index_organizations_on_slug ON public.organizations USING bt
 
 
 --
--- Name: index_overdue_calls_appointment_facility; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_overdue_calls_appointment_facility ON public.reporting_overdue_calls USING btree (appointment_facility_region_id);
-
-
---
--- Name: index_overdue_calls_call_result_created_at; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX index_overdue_calls_call_result_created_at ON public.reporting_overdue_calls USING btree (call_result_created_at);
-
-
---
 -- Name: index_patient_attributes_on_patient_id; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8749,12 +8837,6 @@ CREATE UNIQUE INDEX medicine_purposes_unique_name ON public.medicine_purposes US
 
 
 --
--- Name: overdue_calls_month_date_patient_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX overdue_calls_month_date_patient_id ON public.reporting_overdue_calls USING btree (month_date, patient_id);
-
---
 -- Name: patient_blood_pressures_patient_id_month_date; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -8762,36 +8844,10 @@ CREATE UNIQUE INDEX patient_blood_pressures_patient_id_month_date ON public.repo
 
 
 --
--- Name: patient_blood_sugars_month_date_patient_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX patient_blood_sugars_month_date_patient_id ON public.reporting_patient_blood_sugars USING btree (month_date, patient_id);
-
---
--- Name: patient_visits_patient_id_month_date; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX patient_visits_patient_id_month_date ON public.reporting_patient_visits USING btree (month_date, patient_id);
-
-
---
 -- Name: raw_to_clean_medicines_unique_name_and_dosage; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX raw_to_clean_medicines_unique_name_and_dosage ON public.raw_to_clean_medicines USING btree (raw_name, raw_dosage);
-
-
---
--- Name: reporting_prescriptions_patient_month_date; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX reporting_prescriptions_patient_month_date ON public.reporting_prescriptions USING btree (patient_id, month_date);
-
---
--- Name: reporting_prescriptions_month_date; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX reporting_prescriptions_month_date ON public.reporting_prescriptions USING btree (month_date);
 
 
 --
@@ -9029,6 +9085,42 @@ CREATE UNIQUE INDEX reporting_patient_follow_ups_unique_index ON simple_reportin
 --
 
 CREATE UNIQUE INDEX reporting_prescriptions_patient_month_date ON simple_reporting.reporting_prescriptions USING btree (patient_id, month_date);
+
+--
+-- Name: patient_visits_patient_id_month_date; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX patient_visits_patient_id_month_date ON simple_reporting.reporting_patient_visits USING btree (month_date, patient_id);
+
+--
+-- Name: patient_blood_pressures_patient_id_month_date; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX patient_blood_pressures_patient_id_month_date ON simple_reporting.reporting_patient_blood_pressures USING btree (month_date, patient_id);
+
+--
+-- Name: patient_blood_sugars_month_date_patient_id; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX patient_blood_sugars_month_date_patient_id ON simple_reporting.reporting_patient_blood_sugars USING btree (month_date, patient_id);
+
+--
+-- Name: overdue_calls_month_date_patient_id; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE UNIQUE INDEX overdue_calls_month_date_patient_id ON simple_reporting.reporting_overdue_calls USING btree (month_date, patient_id);
+
+--
+-- Name: index_overdue_calls_appointment_facility; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE INDEX index_overdue_calls_appointment_facility ON simple_reporting.reporting_overdue_calls USING btree (appointment_facility_region_id);
+
+--
+-- Name: index_overdue_calls_call_result_created_at; Type: INDEX; Schema: simple_reporting; Owner: -
+--
+
+CREATE INDEX index_overdue_calls_call_result_created_at ON simple_reporting.reporting_overdue_calls USING btree (call_result_created_at);
 
 --
 -- Name: patient_phone_numbers fk_rails_0145dd0b05; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -9611,6 +9703,16 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20261014000000'),
 ('20261026052127'),
 ('20261102103717'),
-('20261116072550');
+('20261116072550'),
+('20261120100104'),
+('20261209100000'),
+('20261209100100'),
+('20261209100200'),
+('20261209100300'),
+('20261210100000'),
+('20261215100000'),
+('20261216100000'),
+('20261217100000'),
+('20261218100000');
 
 

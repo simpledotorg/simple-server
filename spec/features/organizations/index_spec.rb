@@ -9,25 +9,23 @@ RSpec.feature "Verify Dashboard", type: :feature do
   let!(:facility_2) { create(:facility, facility_group: facility_group_2) }
   let!(:owner) { create(:admin, :power_user, organization: ihmi) }
 
-  login_page = AdminPage::Sessions::New.new
   dashboard = OrganizationsPage::Index.new
   dashboard_navigation = Navigations::DashboardPageNavigation.new
   org_page = AdminPage::Organizations::Index.new
 
+  # These examples don't test the login form (spec/features/admin/sessions does), so
+  # sign in directly instead of racing the form submission's page load.
+  before { sign_in(owner.email_authentication) }
+
   it "Verify organization is displayed in dashboard" do
     visit reports_regions_path
-    login_page.do_login(owner.email, owner.password)
 
-    #
     # two organizations
-    expect(dashboard.all_elements(css: ".card").size).to eq(2)
+    expect(page).to have_css(".card.organization", count: 2)
     expect(page).to have_content("IHMI")
   end
 
   it "Verify organisation name/count get updated in dashboard when new org is added via manage section" do
-    visit root_path
-    login_page.do_login(owner.email, owner.password)
-
     # total number of organization present in dashboard
     visit reports_regions_path
     original_org_count = dashboard.get_organization_count
@@ -62,7 +60,6 @@ RSpec.feature "Verify Dashboard", type: :feature do
     user.save!
 
     visit root_path
-    login_page.do_login(owner.email, owner.password)
 
     expect(page).to have_content("Allow access")
     expect(page).to have_selector("i.fa-times")

@@ -9,7 +9,7 @@ module DrRai
     end
 
     def display_name
-      "Titration"
+      "Titrate patients with uncontrolled BP"
     end
 
     def target_type_frontend
@@ -37,7 +37,7 @@ module DrRai
     end
 
     def unit
-      "patients"
+      "patients with uncontrolled BP"
     end
 
     def is_supported?(region)
