@@ -16,6 +16,7 @@ RSpec.describe OverdueCallsQuery do
         Period.month("March 2021") => 1
       }
 
+      allow(Reports::OverdueCalls).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 4.months, Date.today))
       RefreshReportingViews.refresh_v2
       expect(described_class.new.count(facility.region, :month)).to eq(expected)
     end
@@ -62,6 +63,7 @@ RSpec.describe OverdueCallsQuery do
 
       }
 
+      allow(Reports::OverdueCalls).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 4.months, Date.today))
       RefreshReportingViews.refresh_v2
       expect(described_class.new.count(facility.region, :month, group_by: :user_id)).to eq(expected)
     end

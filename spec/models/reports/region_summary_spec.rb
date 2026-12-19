@@ -29,8 +29,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     # we do with freezing time in Ruby-land.
     it "returns data from first patient record to PostgreSQL current_date, regardless of Ruby frozen time" do
       _facility_1_patients = create(:patient, recorded_at: jan_2020, assigned_facility: facility_1, registration_user: user)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
+      stub_refresh_months(jan_2020.to_date, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
       results = Timecop.freeze(mar_2020) do
         refresh_views
         described_class.call(facility_1)
@@ -41,8 +40,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
 
     context "explicit range provided" do
       it "returns data only for periods with patient data" do
-        allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
-        allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
+        stub_refresh_months(jan_2020.to_date, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
         _facility_1_patients = create(:patient, recorded_at: jan_2020, assigned_facility: facility_1, registration_user: user)
         explicit_range = (jan_2019.to_period..mar_2020.to_period)
         expected_range = (jan_2020.to_period..mar_2020.to_period)
@@ -61,8 +59,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     it "returns a hash of hashes containing key/value pairs of attributes for each period" do
       registration_time, now = 3.months.ago, Time.current
       _facility_1_patients = create_list(:patient, 2, full_name: "controlled", recorded_at: registration_time, assigned_facility: facility_1, registration_user: user)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 4.months, Date.today))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 4.months, Date.today))
+      stub_refresh_months(Date.today - 4.months, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
       results = Timecop.freeze(now) do
         refresh_views
         described_class.call(facility_1)
@@ -166,8 +163,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
       _facility_1_patients = create_list(:patient, 2, full_name: "controlled", recorded_at: jan_2020, assigned_facility: facility_1, registration_user: user)
       _facility_2_patients = create_list(:patient, 2, full_name: "controlled", recorded_at: mar_2020, assigned_facility: facility_2, registration_user: user)
 
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2020.to_date, Date.today))
+      stub_refresh_months(jan_2020.to_date, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
       Timecop.freeze("June 1st 2021") do
         refresh_views
         range = (Period.current.advance(months: -24)..Period.current)
@@ -240,9 +236,8 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
       create(:prescription_drug, recorded_at: jan_2020.advance(days: 10), patient: p, facility: facility_1, user: user)
     end
 
-    allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 16.months))
-    allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 3, 1)))
-    allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 3, 1)))
+    stub_refresh_months(jan_2019.to_date, jan_2019.to_date + 16.months, Reports::PatientState, Reports::PatientBloodSugar)
+    stub_refresh_months(Date.new(2019, 10, 1), Date.new(2020, 3, 1), Reports::FacilityState, Reports::PatientFollowUp)
     refresh_views
 
     expected_facility_1_follow_ups = {
@@ -288,8 +283,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     visit_with_no_bp_and_ltfu = create(:patient, full_name: "visit_with_no_bp_and_ltfu", recorded_at: jan_2019, assigned_facility: facility_1, registration_user: user)
     create(:appointment, patient: visit_with_no_bp_and_ltfu, recorded_at: jan_2020, facility: facility_1, user: user)
 
-    allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
-    allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
+    stub_refresh_months(jan_2019.to_date, jan_2019.to_date + 3.years, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
     result = Timecop.freeze("October 1st 2021") do
       refresh_views
       described_class.call(facility_1)
@@ -338,9 +332,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     before :each do
       facility_1.update(enable_diabetes_management: true)
       facility_2.update(enable_diabetes_management: true)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, jan_2019.to_date + 3.years))
+      stub_refresh_months(jan_2019.to_date, jan_2019.to_date + 3.years, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState, Reports::PatientFollowUp)
     end
 
     it "returns the adjusted count of patients with bs <200 in a region" do
@@ -771,9 +763,7 @@ RSpec.describe Reports::RegionSummary, {type: :model, reporting_spec: true} do
     }
 
     before {
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
-      allow(Reports::OverduePatient).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(jan_2019.to_date, Date.today))
+      stub_refresh_months(jan_2019.to_date, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState, Reports::OverduePatient)
     }
 
     it "return the count of overdue patients" do

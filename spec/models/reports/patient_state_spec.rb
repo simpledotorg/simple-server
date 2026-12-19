@@ -568,7 +568,7 @@ RSpec.describe Reports::PatientState, {type: :model, reporting_spec: true} do
       end
 
       before do
-        allow(described_class).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 2.years, Date.today))
+        stub_refresh_months(Date.today - 2.years, Date.today, described_class, Reports::PatientBloodSugar, Reports::PatientVisit)
       end
 
       it "should have a record for every month between registration and now" do
@@ -644,7 +644,7 @@ RSpec.describe Reports::PatientState, {type: :model, reporting_spec: true} do
       end
 
       before do
-        allow(described_class).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.today - 6.months, Date.today))
+        stub_refresh_months(Date.today - 6.months, Date.today, described_class, Reports::PatientBloodSugar)
       end
 
       it "contains the details of the latest blood sugar measurement for a given month" do

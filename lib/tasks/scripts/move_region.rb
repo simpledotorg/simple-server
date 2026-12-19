@@ -492,6 +492,7 @@ class MoveRegion
     # Only actual partitioned tables (verified from database)
     # Note: These are the complete list of partitioned tables as of the implementation date
     reporting_tables = [
+      "reporting_overdue_calls",
       "reporting_patient_states",
       "reporting_facility_states",
       "reporting_overdue_patients",
