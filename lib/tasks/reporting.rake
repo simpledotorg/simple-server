@@ -24,7 +24,6 @@ namespace :reporting do
       latest_blood_pressures_per_patients
       blood_pressures_per_facility_per_days
       materialized_patient_summaries
-      reporting_patient_blood_pressures
       reporting_patient_visits
       reporting_prescriptions
       reporting_patient_follow_ups
