@@ -21,7 +21,7 @@ A lot is already collected, but some of it is wrong or missing in ways that matt
 | What | Status | Notes |
 |---|---|---|
 | **Per-request timing** (`SimplePrometheusMiddleware`, `lib/prometheus_middleware/`) | ✅ Exists, ⚠️ two problems | The `prometheus_exporter` 2.1.0 middleware already records `http_request_duration_seconds`, **`http_request_sql_duration_seconds`**, **`http_request_redis_duration_seconds`** and `http_requests_total`, labelled by `controller`/`action`. That covers most of "time in DB" already. |
-| ↳ Problem 1: metric type | ❌ | The default aggregation is a **Summary**. Its quantiles are computed separately in each exporter process and can't be combined across pods, so a p95 across a country isn't possible. Switching to Histogram (`PrometheusExporter::Metric::Base.default_aggregation = PrometheusExporter::Metric::Histogram`) is a one-line change. |
+| ↳ Problem 1: metric type | ❌ | The default aggregation is a **Summary**. Its quantiles are computed separately in each exporter process and can't be combined across pods, so a p95 across a country isn't possible. The aggregation type is chosen by the **collector process**, not the app: start the `prometheus_exporter` collector with `--histogram`. That's a deployment change (`container-deployment`, plus Ethiopia's Ansible setup), not a change in this repo. Any Grafana panel that reads `quantile` labels off these metrics has to switch to `histogram_quantile()`. Custom metrics sent through `Metrics.histogram` are already histograms, whatever the flag. |
 | ↳ Problem 2: `path` label | ❌ | `custom_labels` adds the raw `PATH_INFO`, which includes region slugs, IDs and so on. That creates a new time series for every URL (a cardinality blow-up), and URLs can carry identifiers. `controller`/`action` already exist as labels, so drop `path` and group by `controller#action`. A route-pattern label (`/reports/regions/:report_scope/:id`) needs `request.route_uri_pattern`, which only exists from Rails 7.1, so revisit it after the Rails upgrade. |
 | **Queue time** (waiting before Rails starts the request) | ❌ Probably never populated | It needs an `X-Request-Start` header. `.docker/config/nginx/webapp.conf` doesn't set one, though the ingress might. Add `passenger_set_header X-Request-Start "t=${msec}";`. |
 | **Process/GC/memory for web** | ✅ Probably works | `config.ru` starts it in Passenger's forked workers, and production uses Passenger. The "workers commented out" concern about `config/puma.rb` doesn't apply to production. Check `passenger_max_pool_size` instead. |
@@ -53,23 +53,23 @@ Not verifiable from this repo: whether the `prometheus_exporter` collector proce
 ### 3. Slow queries, N+1s, cache misses
 
 - **Slow queries:** turn on `pg_stat_statements` plus `log_min_duration_statement = 500ms` in Postgres, and send those logs to Loki. That's the most useful single change for the "which query" question.
-- **N+1s:** turn on Prosopite in production in log-only mode (it doesn't raise), and send its output to Loki. For one-off digging, use rack-mini-profiler behind the existing `RACK_MINI_PROFILER` flag on demo or QA.
+- **N+1s:** use rack-mini-profiler behind the existing `RACK_MINI_PROFILER` flag on demo or QA. Prosopite stays dev/test only for now. In production it would need `prosopite` and the native `pg_query` gem in the production bundle, it would capture a stack trace for every query, and it logs the SQL of each N+1 it finds, so any literal values (search terms, for example) would end up in Loki. Revisit with a logger that records only the query fingerprint.
 - **Cache misses:** push the existing `cache_stats` counters to Prometheus as counters labelled by controller/action, instead of only logging them.
 
 ### 4. Cheap metrics that cover everything
 
 - **Time every reporting query.** One `ActiveSupport::Notifications`-style wrapper, or `Metrics.benchmark_and_histogram`, around:
-  - the query objects in `app/queries` (they follow the `initialize`/`call` pattern, so a small prepended module can wrap `call`)
-  - every `memoize def` in `Reports::Repository`
+  - the query-object methods in `app/queries` that run SQL. They don't share one interface, and the `PatientStates::*` queries return lazy relations, which would time as ~0ms, so each class names its eager methods.
+  - every `memoize def` in `Reports::Repository`, and in `Reports::RegionSummarySchema`, which the Repository delegates most indicators to
 
   Label by class/method only, with no region IDs, to keep cardinality bounded. This answers "which indicator is slow" directly.
 - **Lag and duration of reporting view refreshes**, as histograms, so slow-dashboard periods can be lined up with refresh windows.
-- **Sentry `traces_sample_rate` around 0.05.** It's one line and gives per-request traces with spans for free, a useful backup while the Grafana side is built.
+- **Sentry tracing, opt-in per deployment** with `SENTRY_TRACES_SAMPLE_RATE` (e.g. 0.05). It gives per-request traces with spans, a useful backup while the Grafana side is built. Leave it unset rather than `0` when it's off: sentry-ruby 5.4 treats `0.0` as tracing enabled.
 
 ## Suggested order
 
 1. **No code:** Loki queries on lograge lines → baseline p95 per page, per country → propose the target.
-2. **Small PR:** Histogram aggregation, drop `path`, queue-time header, `ActiveRecord.start` for web, Sentry tracing, cache stats to Prometheus.
+2. **Small PR:** drop `path`, queue-time header, `ActiveRecord.start` for web, Sentry tracing (opt-in), cache stats to Prometheus. Separately, in `container-deployment`: start the collector with `--histogram` and update the Grafana panels that read quantiles.
 3. **Ask the DB owners:** `pg_stat_statements` + slow-query log.
-4. **Second PR:** query-object/Repository timing wrapper + Prosopite in production (log-only).
+4. **Second PR:** timing wrapper (`MethodTiming`) on the eager query objects, the `Reports::Repository` memoized methods and the `Reports::RegionSummarySchema` memoized methods, where most indicators are computed. Prosopite is deferred (see above).
 5. **Then** root-cause the 3 slowest pages with real data, per the SIMPLE-345 acceptance criteria.
