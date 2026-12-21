@@ -32,3 +32,7 @@ ActiveSupport::Notifications.subscribe(/cache_read_multi\.active_support/) do |n
     RequestStore[:cache_stats][:missed_keys].concat(missed_keys.map(&:to_s))
   end
 end
+
+ActiveSupport::Notifications.subscribe("process_action.action_controller") do |_name, _start, _finish, _id, payload|
+  CacheMetrics.record(payload[:params], RequestStore[:cache_stats])
+end

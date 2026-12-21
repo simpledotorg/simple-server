@@ -9,6 +9,10 @@ module Metrics
     record_metric(:counter, event, 1, labels, description)
   end
 
+  def increment_by(event, count, labels = {}, description = nil)
+    record_metric(:counter, event, count, labels, description)
+  end
+
   def histogram(event, count, labels = {}, description = nil)
     record_metric(:histogram, event, count, labels, description)
   end

@@ -1,4 +1,5 @@
 class DrugStocksQuery
+  extend MethodTiming
   include Memery
 
   CACHE_VERSION = 1
@@ -351,4 +352,6 @@ class DrugStocksQuery
         .where(facility_region: {source_id: @facilities})
         .distinct("regions.id")
   end
+
+  time_methods :drug_stocks_report, :drug_consumption_report
 end

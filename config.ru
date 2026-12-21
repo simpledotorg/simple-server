@@ -7,6 +7,10 @@ if defined?(PhusionPassenger)
     if forked
       require "prometheus_exporter/instrumentation"
       PrometheusExporter::Instrumentation::Process.start(type: "web")
+      PrometheusExporter::Instrumentation::ActiveRecord.start(
+        custom_labels: {type: "web"},
+        config_labels: [:database, :host]
+      )
     end
   end
 end

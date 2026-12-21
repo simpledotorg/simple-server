@@ -1,4 +1,5 @@
 class RegisteredPatientsQuery
+  extend MethodTiming
   def count(region, period_type, group_by: nil, diagnosis: :hypertension)
     query = registered_patients_with_diagnosis(region, diagnosis)
       .group_by_period(period_type, :recorded_at, {format: Period.formatter(period_type)})
@@ -29,4 +30,6 @@ class RegisteredPatientsQuery
       hsh[period][field_id] = count
     }
   end
+
+  time_methods :count
 end

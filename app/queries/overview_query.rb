@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class OverviewQuery
+  extend MethodTiming
   # Wrap query method calls with the appropriate timezone in which the reports will be consumed
   # This is probably the Rails.application.config.country[:time_zone]
   # Example: `Time.use_zone('timezone string') { bp_control_query_object.cohort_patients }`
@@ -42,4 +43,6 @@ class OverviewQuery
   def days_as_sql_list(days)
     days.map { |(year, day)| "('#{year}', '#{day}')" }.join(",")
   end
+
+  time_methods :total_bps_in_last_n_days
 end

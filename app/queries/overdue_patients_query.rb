@@ -1,4 +1,5 @@
 class OverduePatientsQuery
+  extend MethodTiming
   FILTERS_CONTACTABLE_OVERDUE_PATIENTS_CALLED = {has_called: "yes", removed_from_overdue_list: "no", has_phone: "yes", hypertension: "yes", under_care: "yes"}
   FILTERS_PATIENTS_CALLED = {has_called: "yes", hypertension: "yes", under_care: "yes"}
 
@@ -32,4 +33,6 @@ class OverduePatientsQuery
       hsh[period][field_id] = count
     end
   end
+
+  time_methods :count_patients
 end

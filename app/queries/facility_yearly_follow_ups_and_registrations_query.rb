@@ -1,4 +1,5 @@
 class FacilityYearlyFollowUpsAndRegistrationsQuery
+  extend MethodTiming
   NON_COUNT_FIELDS = %i[
     block_region_id
     district_region_id
@@ -53,4 +54,6 @@ class FacilityYearlyFollowUpsAndRegistrationsQuery
       end
     end
   end
+
+  time_methods :call
 end

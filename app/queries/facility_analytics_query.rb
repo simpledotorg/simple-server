@@ -1,4 +1,5 @@
 class FacilityAnalyticsQuery
+  extend MethodTiming
   include BustCache
   include DashboardHelper
 
@@ -89,4 +90,6 @@ class FacilityAnalyticsQuery
     }
     transformed_result.presence
   end
+
+  time_methods :call
 end

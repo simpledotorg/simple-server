@@ -1,5 +1,6 @@
 module Reports
   class RegionSummarySchema
+    extend MethodTiming
     include BustCache
     include Memery
     include RegionCaching
@@ -893,5 +894,7 @@ module Reports
         hsh[slug] = period_values.transform_values { |values| values.fetch(field) }.tap { |period_hsh| period_hsh.default = 0 }
       }
     end
+
+    time_memoized_methods
   end
 end

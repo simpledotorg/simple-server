@@ -1,6 +1,7 @@
 require_relative "experiment"
 module Reports
   class Repository
+    extend MethodTiming
     include BustCache
     include Memery
     include Scientist
@@ -367,5 +368,7 @@ module Reports
       calc_range = (start_period..periods.end)
       calc_range.each_with_object({}) { |period, hsh| hsh[period] = period.to_hash }
     end
+
+    time_memoized_methods
   end
 end
