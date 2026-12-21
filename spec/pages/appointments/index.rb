@@ -1,10 +1,8 @@
 module AppointmentsPage
   class Index < ApplicationPage
-    INFORMATION = {css: "p.info"}.freeze
-    FACILITY_DROPDOWN = {css: "select[name='facility_id']"}.freeze
+    PAGE_HEADER = {css: "h1.page-header"}.freeze
+    FACILITY_DROPDOWN = {css: "#facility-selector"}.freeze
     PAGE_DROPDOWN = {css: "select[name='per_page']"}.freeze
-    DOWNLOAD_HEADING = {css: "download_text"}.freeze
-    DOWNLOAD_INFO_TEXT = {css: "div.text-grey"}.freeze
     PATIENT_CARD = {css: "div.card"}.freeze
     LIST = {xpath: "//select[@name='facility_id']/option"}.freeze
     DOWNLOAD_LINK = {css: "i.fa-file-excel.mr-2"}.freeze
@@ -13,11 +11,9 @@ module AppointmentsPage
     LAST_INTERACTIONS = {css: "div.card-footer.text-info"}.freeze
 
     def verify_overdue_landing_page
-      present?(INFORMATION)
-      present?(FACILITY_DROPDOWN)
-      present?(PAGE_DROPDOWN)
-      present?(DOWNLOAD_HEADING)
-      present?(DOWNLOAD_INFO_TEXT)
+      assert_present(PAGE_HEADER)
+      assert_present(FACILITY_DROPDOWN)
+      assert_present(PAGE_DROPDOWN)
     end
 
     def select_facility_drop_down

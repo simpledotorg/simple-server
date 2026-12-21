@@ -43,7 +43,7 @@ module AdminPage
       def click_on_delete_facility_group_button
         click(DELETE_FACILITY_GROUP_BUTTON)
         # page.accept_alert("OK")
-        # present?(SUCCESSFUL_MESSAGE)
+        # assert_present(SUCCESSFUL_MESSAGE)
         # click(MESSAGE_CROSS_BUTTON)
       end
 
