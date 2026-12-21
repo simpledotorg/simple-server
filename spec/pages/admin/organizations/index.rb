@@ -10,7 +10,9 @@ module AdminPage
 
       def delete_organization(org_name)
         within(:xpath, "//a[text()='#{org_name}']/../../..") do
-          find(:css, "i.fa-trash-alt").click
+          accept_confirm("Are you sure you want to delete #{org_name}?") do
+            find(:css, "i.fa-trash-alt").click
+          end
         end
       end
 

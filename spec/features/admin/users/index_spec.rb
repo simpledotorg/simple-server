@@ -120,6 +120,10 @@ RSpec.feature "Admin User page functionality", type: :feature do
       sign_in(owner.email_authentication)
       visit admin_users_path
       user_page.deny_access(user.full_name)
+
+      expect(page).to have_content("User access has been disabled.")
+      expect(user.reload.sync_approval_status).to eq("denied")
+      expect(user.sync_approval_status_reason).to end_with("; incorrect mobile")
     end
 
     it "allow access" do
@@ -130,6 +134,9 @@ RSpec.feature "Admin User page functionality", type: :feature do
       sign_in(owner.email_authentication)
       visit admin_users_path
       user_page.allow_access(user.full_name)
+
+      expect(page).to have_content("User access has been enabled.")
+      expect(user.reload.sync_approval_status).to eq("allowed")
     end
 
     it "allow access for user with denied access" do
@@ -140,6 +147,9 @@ RSpec.feature "Admin User page functionality", type: :feature do
       sign_in(owner.email_authentication)
       visit admin_users_path
       user_page.allow_access(user.full_name)
+
+      expect(page).to have_content("User access has been enabled.")
+      expect(user.reload.sync_approval_status).to eq("allowed")
     end
   end
 end
