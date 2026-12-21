@@ -10,8 +10,7 @@ module AdminPage
       def verify_user_landing_page
         assert_present(PAGE_TITLE)
         assert_present(DISTRICT_DROPDOWN)
-        page.has_content?("All districts")
-        page.has_content?("Per page")
+        assert_text("All districts")
       end
 
       def click_on_district_dropdown

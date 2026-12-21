@@ -37,18 +37,6 @@ module AdminPage
           find(:css, "a.btn-outline-primary").click
         end
       end
-
-      def delete_medication(medication_list_name)
-        within(:xpath, "//div[@name='" + medication_list_name + "']") do
-          page.accept_alert do
-            find("a.btn-outline-danger").click
-          end
-        end
-
-        # assertion
-        page.has_no_content?(medication_list_name)
-        page.has_content?("Medication list was successfully deleted")
-      end
     end
   end
 end

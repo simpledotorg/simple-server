@@ -13,8 +13,7 @@ module AdminPage
         type(RX_NORM_CODE, code)
         click(UPDATE_MEDICATION_BUTTON)
 
-        # assertion
-        page.has_content?("Medication was successfully updated")
+        assert_text("Medication was successfully updated")
       end
     end
   end

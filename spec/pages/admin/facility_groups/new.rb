@@ -49,7 +49,6 @@ module AdminPage
 
       def select_unassociated_facility(facility_name)
         within(:xpath, "//label[text()='Unassociated facilities']/..") do
-          page.has_content?(facility_name)
           find(:xpath, "//div[@class='form-check']/label[text()='#{facility_name}']/../input").click
         end
       end
