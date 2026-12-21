@@ -1,4 +1,5 @@
 class DistrictAnalyticsQuery
+  extend MethodTiming
   include BustCache
   include DashboardHelper
 
@@ -109,4 +110,6 @@ class DistrictAnalyticsQuery
 
     transformed_result.presence
   end
+
+  time_methods :call
 end

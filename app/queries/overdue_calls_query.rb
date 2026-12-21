@@ -1,4 +1,5 @@
 class OverdueCallsQuery
+  extend MethodTiming
   def count(region, period_type, group_by: nil)
     query = Reports::OverdueCalls
       .group_by_period(period_type, :call_result_created_at, {format: Period.formatter(period_type)})
@@ -18,4 +19,6 @@ class OverdueCallsQuery
       hsh[period][field_id] = count
     }
   end
+
+  time_methods :count
 end

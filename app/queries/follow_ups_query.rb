@@ -1,4 +1,5 @@
 class FollowUpsQuery
+  extend MethodTiming
   def hypertension(region, period_type, group_by: nil)
     query = with(BloodPressure, period_type, at_region: region, format: Period.formatter(period_type)).with_hypertension
 
@@ -38,4 +39,6 @@ class FollowUpsQuery
       hsh[period][field_id] = count
     }
   end
+
+  time_methods :hypertension
 end

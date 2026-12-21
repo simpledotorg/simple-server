@@ -1,4 +1,5 @@
 class CohortAnalyticsQuery
+  extend MethodTiming
   include BustCache
   include QuarterHelper
 
@@ -119,4 +120,6 @@ class CohortAnalyticsQuery
   def controlled(patients)
     patients.where("newest_bps.systolic < 140 AND newest_bps.diastolic < 90")
   end
+
+  time_methods :call
 end

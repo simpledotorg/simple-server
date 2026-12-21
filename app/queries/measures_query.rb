@@ -1,4 +1,5 @@
 class MeasuresQuery
+  extend MethodTiming
   def count(region, period_type, diagnosis: :hypertension, group_by: nil)
     query = measures_for_diagnosis(diagnosis)
       .group_by_period(period_type, :recorded_at, {format: Period.formatter(period_type)})
@@ -30,4 +31,6 @@ class MeasuresQuery
     else raise ArgumentError, "unknown diagnosis #{diagnosis}"
     end
   end
+
+  time_methods :count
 end
