@@ -81,8 +81,9 @@ RSpec.feature "Admin User page functionality", type: :feature do
       user_page.click_edit_button(user.last.full_name)
       edit_page.edit_registration_facility(facility_hoshiarpur.name)
 
+      expect(page).to have_content("User was successfully updated.")
+
       # user should be displayed in hoshiarpur as we have edited its registration facility
-      sleep(5)
       visit admin_users_path
       user_page.select_district(facility_hoshiarpur.district)
       expect(page).to have_css("div.card[name=\'#{facility_hoshiarpur.name}\']", count: 1)
