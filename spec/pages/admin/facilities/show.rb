@@ -7,9 +7,9 @@ module AdminPage
       ORGANISATION_LIST = {css: "h2"}.freeze
 
       def verify_facility_page_header
-        present?(FACILITY_PAGE_HEADING)
-        present?(UPLOAD_FACILITY_CSV_LINK)
-        present?(ADD_FACILITY_GROUP_BUTTON)
+        assert_present(FACILITY_PAGE_HEADING)
+        assert_present(UPLOAD_FACILITY_CSV_LINK)
+        assert_present(ADD_FACILITY_GROUP_BUTTON)
       end
 
       def click_add_facility_group_button
@@ -17,7 +17,7 @@ module AdminPage
       end
 
       def is_edit_button_present_for_facilitygroup(name)
-        present?({css: "a.spec-edit-#{name}-button"})
+        assert_present({css: "a.spec-edit-#{name}-button"})
       end
 
       def click_edit_button_present_for_facilitygroup(name)

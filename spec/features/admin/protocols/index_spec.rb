@@ -9,7 +9,6 @@ RSpec.feature "test protocol screen functionality", type: :feature do
   medication_list_show = AdminPage::Protocols::Show.new
 
   before(:each) do
-    visit root_path
     sign_in(owner.email_authentication)
     visit admin_protocols_path
   end
