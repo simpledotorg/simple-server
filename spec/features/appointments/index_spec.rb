@@ -6,14 +6,13 @@ RSpec.feature "To test overdue appointment functionality", type: :feature do
   let(:test_facility) { create(:facility, facility_group: ihmi_facility_group, name: "test_facility") }
   let(:owner) { create(:admin, :power_user, facility_group: ihmi_facility_group) }
 
-  login = AdminPage::Sessions::New.new
   appoint_page = AppointmentsPage::Index.new
   nav_page = Navigations::DashboardPageNavigation.new
 
   context "Page verification" do
     before(:each) do
+      sign_in(owner.email_authentication)
       visit root_path
-      login.do_login(owner.email, owner.password)
     end
 
     it "landing page -with no overdue patient" do
@@ -98,8 +97,8 @@ RSpec.feature "To test overdue appointment functionality", type: :feature do
 
   context "verify overdue patient list to exclude patients > 12 months overdue" do
     before(:each) do
+      sign_in(owner.email_authentication)
       visit root_path
-      login.do_login(owner.email, owner.password)
     end
 
     it "patient is exact 365 days overdue" do

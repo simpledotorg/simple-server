@@ -11,7 +11,6 @@ RSpec.feature "test medication list detail page functionality", type: :feature d
   new_medication = AdminPage::ProtocolDrugs::New.new
 
   before(:each) do
-    visit root_path
     sign_in(owner.email_authentication)
     visit admin_protocols_path
   end
