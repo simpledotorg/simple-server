@@ -9,7 +9,6 @@ RSpec.feature "Verify Dashboard", type: :feature do
   let!(:facility_2) { create(:facility, facility_group: facility_group_2) }
   let!(:owner) { create(:admin, :power_user, organization: ihmi) }
 
-  dashboard = OrganizationsPage::Index.new
   dashboard_navigation = Navigations::DashboardPageNavigation.new
   org_page = AdminPage::Organizations::Index.new
 
@@ -26,9 +25,8 @@ RSpec.feature "Verify Dashboard", type: :feature do
   end
 
   it "Verify organisation name/count get updated in dashboard when new org is added via manage section" do
-    # total number of organization present in dashboard
     visit reports_regions_path
-    original_org_count = dashboard.get_organization_count
+    expect(page).to have_css(".card.organization", count: 2)
 
     visit admin_organizations_path
 
@@ -47,11 +45,8 @@ RSpec.feature "Verify Dashboard", type: :feature do
 
     # assertion at dashboard screen
     expect(page).to have_content("Test")
-
-    # Wait for the page to load and verify the new organization appears
     expect(page).to have_css(".card.organization", text: "Test")
-    # Verify the count increased (more robust than exact count due to test isolation)
-    expect(dashboard.get_organization_count).to be > original_org_count
+    expect(page).to have_css(".card.organization", count: 3)
   end
 
   it "SignIn as Owner and verify approval request in dashboard" do
