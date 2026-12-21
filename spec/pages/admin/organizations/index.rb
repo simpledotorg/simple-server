@@ -5,10 +5,7 @@ module AdminPage
       ORGANIZATION_NAME = {css: "div.card"}.freeze
 
       def is_organization_name_present(expected_org_name)
-        org_name = all_elements(ORGANIZATION_NAME)
-        org_name.each do |name|
-          name.text.include? expected_org_name
-        end
+        assert_selector(ORGANIZATION_NAME[:css], text: expected_org_name)
       end
 
       def delete_organization(org_name)
