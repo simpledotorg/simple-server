@@ -56,15 +56,15 @@ RSpec.feature "Admin User page functionality", type: :feature do
       visit admin_users_path
 
       user_page.select_district("All districts")
-      expect(user_page.get_all_user_count).to eq(10)
+      expect(page).to have_css("div.card", count: 10)
 
       user_page.select_district(facility_hoshiarpur.district)
       user_page.is_facility_name_present(facility_hoshiarpur.name)
-      expect(user_page.get_all_user(facility_hoshiarpur.district)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{facility_hoshiarpur.district}\']", count: 5)
 
       user_page.select_district(facility_buchho.district)
       user_page.is_facility_name_present(facility_buchho.name)
-      expect(user_page.get_all_user(facility_buchho.district)).to eq(4)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.district}\']", count: 4)
     end
 
     it " should be able to edit User facility" do
@@ -75,7 +75,7 @@ RSpec.feature "Admin User page functionality", type: :feature do
 
       user_page.select_district(facility_buchho.district)
       # assertion for chc buchoo facility
-      expect(user_page.get_all_user(facility_buchho.name)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.name}\']", count: 5)
 
       # edit facility to hoshiarpur  for a nth user(last) in chc buchho
       user_page.click_edit_button(user.last.full_name)
@@ -85,11 +85,11 @@ RSpec.feature "Admin User page functionality", type: :feature do
       sleep(5)
       visit admin_users_path
       user_page.select_district(facility_hoshiarpur.district)
-      expect(user_page.get_all_user(facility_hoshiarpur.name)).to eq(1)
+      expect(page).to have_css("div.card[name=\'#{facility_hoshiarpur.name}\']", count: 1)
 
       # select chc buchho and verify total user count should get reduced by 1
       user_page.select_district(facility_buchho.district)
-      expect(user_page.get_all_user(facility_buchho.name)).to eq(4)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.name}\']", count: 4)
     end
 
     it " should display user list for - Path Dr Amir Sen" do
@@ -100,7 +100,7 @@ RSpec.feature "Admin User page functionality", type: :feature do
 
       user_page.select_district(var_amir.district)
       user_page.is_facility_name_present(var_amir.name)
-      expect(user_page.get_all_user(var_amir.name)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{var_amir.name}\']", count: 5)
     end
   end
 

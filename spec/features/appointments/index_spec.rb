@@ -27,10 +27,11 @@ RSpec.feature "To test overdue appointment functionality", type: :feature do
     it "landing page -Facility and page dropdown " do
       create_list(:facility, 2, facility_group: ihmi_facility_group)
       nav_page.click_main_menu_tab("Overdue patients")
-      expect(appoint_page.get_all_facility_count).to eq(2)
+      appoint_page.select_facility_drop_down
+      # "All facilities" plus the two facilities
+      expect(page).to have_css("select[name='facility_id'] ~ .dropdown-menu li", count: 3)
 
-      appoint_page.select_page_dropdown
-      expect(appoint_page.get_all_page_dropdown).to eq(2)
+      expect(page).to have_select("per_page", options: ["20 per page", "50 per page"])
     end
 
     it "landing page -patient list - with all facility category" do
@@ -45,7 +46,7 @@ RSpec.feature "To test overdue appointment functionality", type: :feature do
       end
 
       nav_page.click_main_menu_tab("Overdue patients")
-      expect(appoint_page.get_all_patient_count.size).to eq(2)
+      expect(page).to have_css("div.card", count: 2)
     end
 
     it "landing page -pagination" do
@@ -63,8 +64,8 @@ RSpec.feature "To test overdue appointment functionality", type: :feature do
       expect(page).to have_content("All facilities")
       expect(page).to have_content("20 per page")
 
-      expect(appoint_page.get_all_patient_count.size).to eq(20)
-      expect(appoint_page.get_page_link_count.size).to eq(4)
+      expect(page).to have_css("div.card", count: 20)
+      expect(page).to have_css("a.page-link", count: 4)
 
       expect(page).to have_content("Next")
       expect(page).to have_content("Last")

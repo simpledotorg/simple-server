@@ -28,14 +28,6 @@ module AdminPage
         end
       end
 
-      def get_all_user_count
-        find_all(:css, "div.card").size
-      end
-
-      def get_all_user(district_name)
-        find_all(:xpath, "//div[@name='" + district_name + "']").size
-      end
-
       def deny_access(user_name)
         within(:xpath, "//div[@name='" + user_name + "']") do
           find(:css, "a.btn-outline-danger").click
