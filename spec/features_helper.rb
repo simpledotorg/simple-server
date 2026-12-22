@@ -53,6 +53,9 @@ RSpec.configure do |config|
   end
 
   Capybara.default_max_wait_time = 5
+  # Bootstrap modals slide into place, and Selenium clicks where a button is at
+  # that moment, so clicks during the slide can miss without raising.
+  Capybara.disable_animation = true
 
   Webdrivers::Chromedriver.update
 

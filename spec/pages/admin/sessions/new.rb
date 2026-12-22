@@ -32,21 +32,21 @@ module AdminPage
 
       def click_errormessage_cross_button
         click(MESSAGE_CROSS_BUTTON)
-        not_present?(ERROR_MESSAGE)
+        assert_absent(ERROR_MESSAGE)
       end
 
       def is_errormessage_present
-        present?(ERROR_MESSAGE)
+        assert_present(ERROR_MESSAGE)
       end
 
       def is_successful_logout_message_present
-        present?(SUCCESSFUL_LOGOUT_MESSAGE)
-        present?(LOGIN_BUTTON)
+        assert_present(SUCCESSFUL_LOGOUT_MESSAGE)
+        assert_present(LOGIN_BUTTON)
       end
 
       def click_successful_message_cross_button
         click(MESSAGE_CROSS_BUTTON)
-        not_present?(SUCCESSFUL_LOGOUT_MESSAGE)
+        assert_absent(SUCCESSFUL_LOGOUT_MESSAGE)
       end
     end
   end

@@ -8,13 +8,12 @@ module AdminPage
       MEDICATION_LIST_NAME_HEADING = {css: "h1"}.freeze
 
       def edit_medication_info(dosage, code)
-        present?(MEDICATION_LIST_NAME_HEADING)
+        assert_present(MEDICATION_LIST_NAME_HEADING)
         type(MEDICATION_DOSAGE, dosage)
         type(RX_NORM_CODE, code)
         click(UPDATE_MEDICATION_BUTTON)
 
-        # assertion
-        page.has_content?("Medication was successfully updated")
+        assert_text("Medication was successfully updated")
       end
     end
   end
