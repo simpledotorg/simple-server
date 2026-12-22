@@ -319,9 +319,9 @@ module Reports
     end
 
     memoize def contactable_overdue_patients_called_by_user
-      items = regions.map { |region| RegionEntry.new(region, __method__, group_by: :user_id, period_type: period_type) }
+      items = regions.map { |region| RegionEntry.new(region, __method__, group_by: :user_id, period_type: period_type, range: periods_cache_key) }
       result = cache.fetch_multi(*items, force: bust_cache?) do |entry|
-        @overdue_patient_query.count_contactable_patients_called(entry.region, period_type, group_by: :called_by_user_id)
+        @overdue_patient_query.count_contactable_patients_called(entry.region, period_type, group_by: :called_by_user_id, range: periods)
       end
       result.each_with_object({}) { |(region_entry, counts), hsh|
         hsh[region_entry.region.slug] = counts
@@ -329,13 +329,17 @@ module Reports
     end
 
     memoize def overdue_patients_called_by_user
-      items = regions.map { |region| RegionEntry.new(region, __method__, group_by: :user_id, period_type: period_type) }
+      items = regions.map { |region| RegionEntry.new(region, __method__, group_by: :user_id, period_type: period_type, range: periods_cache_key) }
       result = cache.fetch_multi(*items, force: bust_cache?) do |entry|
-        @overdue_patient_query.count_patients_called(entry.region, period_type, group_by: :called_by_user_id)
+        @overdue_patient_query.count_patients_called(entry.region, period_type, group_by: :called_by_user_id, range: periods)
       end
       result.each_with_object({}) { |(region_entry, counts), hsh|
         hsh[region_entry.region.slug] = counts
       }
+    end
+
+    def periods_cache_key
+      "#{periods.begin.to_date}..#{periods.end.to_date}"
     end
 
     # Returns facility progress dimensional data (for progress tab) in the form of
