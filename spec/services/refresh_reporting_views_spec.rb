@@ -48,7 +48,7 @@ RSpec.describe RefreshReportingViews do
           create(:blood_sugar, patient: patient, recorded_at: 1.month.ago)
         end
         create(:blood_pressure, patient: patients.first, recorded_at: Time.current)
-        stub_refresh_months(Date.today - 1.month, Date.today, Reports::PatientState, Reports::PatientVisit, Reports::PatientBloodSugar, Reports::OverduePatient)
+        stub_refresh_months(Date.today - 1.month, Date.today, Reports::PatientState, Reports::PatientVisit, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::OverduePatient)
         RefreshReportingViews.call
       end
     }.to change { Reports::PatientBloodPressure.count }.by(4)

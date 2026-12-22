@@ -229,6 +229,74 @@ RSpec.describe Reports::Repository, type: :model do
       expect(repo.contactable_overdue_patients_called_by_user[facility.slug][three_months_ago.to_period]).to be_nil
     end
 
+    context "overdue patients called by user, limited to the repository periods" do
+      let(:timezone) { Time.find_zone(Period::REPORTING_TIME_ZONE) }
+      let(:this_month) { timezone.local(Date.today.year, Date.today.month, 1, 0, 0, 0) }
+      let(:facility) { create(:facility, facility_group: facility_group_1) }
+      let(:user_1) { create(:user, registration_facility: facility) }
+      let(:user_2) { create(:user, registration_facility: facility) }
+
+      before do
+        [0, 1, 2, 4].each_with_index do |months_ago, i|
+          patient = create(:patient, assigned_facility: facility, recorded_at: 10.months.ago)
+          create(:call_result, user: i.even? ? user_1 : user_2, facility: facility, patient: patient, device_created_at: this_month - months_ago.months)
+        end
+        stub_refresh_months(10.months.ago.to_date, Date.today, Reports::PatientBloodPressure, Reports::PatientState, Reports::OverduePatient)
+        refresh_views
+      end
+
+      it "returns the same counts as the unfiltered query for every month in the range" do
+        range = ((this_month - 2.months).to_period..this_month.to_period)
+        unfiltered = OverduePatientsQuery.new.count_patients_called(facility.region, :month, group_by: :called_by_user_id)
+        unfiltered_contactable = OverduePatientsQuery.new.count_contactable_patients_called(facility.region, :month, group_by: :called_by_user_id)
+        repo = Reports::Repository.new(facility.region, periods: range)
+
+        range.each do |period|
+          expect(repo.overdue_patients_called_by_user[facility.slug][period]).to eq(unfiltered[period])
+          expect(repo.contactable_overdue_patients_called_by_user[facility.slug][period]).to eq(unfiltered_contactable[period])
+        end
+        expect(unfiltered.keys).to include((this_month - 4.months).to_period)
+        expect(repo.overdue_patients_called_by_user[facility.slug].keys).to all(be_in(range.to_a))
+      end
+
+      def warm(range)
+        RequestStore.store[:bust_cache] = true
+        repo = Reports::Repository.new(facility.region, periods: range)
+        repo.overdue_patients_called_by_user
+        repo.contactable_overdue_patients_called_by_user
+      ensure
+        RequestStore.store[:bust_cache] = false
+      end
+
+      it "serves a narrower range from the months cached by a wider range, and picks up a re-warm" do
+        Rails.cache.clear
+        warmer_range = ((this_month - 5.months).to_period..this_month.to_period)
+        dashboard_range = ((this_month - 2.months).to_period..this_month.to_period)
+        warm(warmer_range)
+
+        create(:call_result, user: user_1, facility: facility, patient: create(:patient, assigned_facility: facility, recorded_at: 10.months.ago), device_created_at: this_month)
+        refresh_views
+
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(1)
+
+        warm(warmer_range)
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+        expect(dashboard.contactable_overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+      end
+
+      it "leaves out months without calls and months outside the range" do
+        Rails.cache.clear
+        repo = Reports::Repository.new(facility.region, periods: ((this_month - 5.months).to_period..this_month.to_period))
+        counts = repo.overdue_patients_called_by_user[facility.slug]
+
+        expect(counts[(this_month - 4.months).to_period][user_2.id]).to eq(1)
+        expect(counts[(this_month - 5.months).to_period]).to be_nil
+        expect(counts.keys).not_to include((this_month - 6.months).to_period)
+      end
+    end
+
     it "can count registrations and cumulative registrations by gender" do
       facility_1 = FactoryBot.create(:facility, facility_group: facility_group_1)
 
