@@ -15,7 +15,6 @@ RSpec.feature "Facility page functionality", type: :feature do
   context "facility group listing" do
     context "admin has permission to manage facility groups" do
       before(:each) do
-        visit root_path
         sign_in(admin.email_authentication)
         visit admin_facilities_path
       end
@@ -81,7 +80,6 @@ RSpec.feature "Facility page functionality", type: :feature do
   context "facility listing" do
     context "admin has permission to manage facilities for a district" do
       before(:each) do
-        visit root_path
         sign_in(admin.email_authentication)
         visit admin_facilities_path
       end
@@ -95,7 +93,6 @@ RSpec.feature "Facility page functionality", type: :feature do
       let(:admin) { create(:admin, :manager, accesses: [build(:access, resource: create(:facility_group))]) }
 
       before(:each) do
-        visit root_path
         sign_in(admin.email_authentication)
         visit admin_facilities_path
       end

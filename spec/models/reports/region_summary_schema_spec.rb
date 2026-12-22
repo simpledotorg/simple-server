@@ -37,7 +37,7 @@ describe Reports::RegionSummarySchema, type: :model do
       facility_1_uncontrolled.map do |patient|
         create(:bp_with_encounter, :hypertensive, facility: facility_1, patient: patient, recorded_at: 15.days.ago)
       end
-      stub_refresh_months(Date.today, Date.today + 2.years, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+      stub_refresh_months(Date.today, Date.today + 2.years, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
     end
 
     refresh_views
@@ -56,7 +56,7 @@ describe Reports::RegionSummarySchema, type: :model do
   it "can return earliest patient recorded at" do
     Timecop.freeze(jan_2020) {
       create(:patient, assigned_facility: facility, registration_user: user)
-      stub_refresh_months(Date.today, Date.today + 1.month, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
+      stub_refresh_months(Date.today, Date.today + 1.month, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::FacilityState)
     }
 
     refresh_views
@@ -271,7 +271,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_below_200, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -300,7 +300,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_below_200, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -322,7 +322,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_200_to_300, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -344,7 +344,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_over_300, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -366,7 +366,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_below_200, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -386,7 +386,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_200_to_300, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -406,7 +406,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_over_300, patient: facility_1_patients.second, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, region], periods: range)
         (("Jan 2019".to_period)..("Feb 2020".to_period)).each do |period|
@@ -429,7 +429,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_1_patients[3], facility: facility_1, recorded_at: jan_2020 + 2.months)
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients[4], facility: facility_1, recorded_at: jan_2020 + 2.months)
           create(:blood_sugar, :with_encounter, :hba1c, :bs_below_200, patient: facility_1_patients[5], facility: facility_1, recorded_at: jan_2020 + 2.months)
-          stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+          stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
           refresh_views
           schema = described_class.new([facility_1.region, region], periods: range)
           expect(schema.diabetes_patients_by_risk_state_and_type(risk_state: :bs_below_200, types: [:fasting, :random])[facility_1.region.slug]["Mar 2020".to_period]).to eq(2)
@@ -462,7 +462,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :hba1c, :bs_200_to_300, patient: facility_2_patients.first, facility: facility_2, recorded_at: jan_2020 + 3.months)
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_200_to_300, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -497,7 +497,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_over_300, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -532,7 +532,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_below_200, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_below_200, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2019.to_date, jan_2020.to_date + 6.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2019.to_date, jan_2020.to_date + 6.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
         (("Jan 2019".to_period)..("Mar 2019".to_period)).each do |period|
@@ -595,7 +595,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:prescription_drug, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:appointment, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 6.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 6.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
 
@@ -624,7 +624,7 @@ describe Reports::RegionSummarySchema, type: :model do
 
     describe "diabetes_treatment_outcome_breakdown_rates" do
       before {
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 4.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 4.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
       }
 
       it "returns the breakdown of different blood sugar types of the diabetes outcome - bs <200 " do
@@ -720,7 +720,7 @@ describe Reports::RegionSummarySchema, type: :model do
 
     describe "diabetes_treatment_outcome_breakdown_counts" do
       before {
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 4.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 4.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
       }
 
       it "returns the breakdown of different blood sugar types of the diabetes outcome - bs <200 " do
@@ -827,7 +827,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :post_prandial, :bs_below_200, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :fasting, :bs_200_to_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 7.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 7.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -861,7 +861,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:blood_sugar, :with_encounter, :fasting, :bs_over_300, patient: facility_2_patients.third, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :hba1c, :bs_over_300, patient: facility_2_patients.fourth, facility: facility_2, recorded_at: jan_2020 + 3.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 7.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 7.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -922,7 +922,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 125, diastolic: 80, patient: facility_2_patients.first, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:bp_with_encounter, systolic: 115, diastolic: 70, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -950,7 +950,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 115, diastolic: 70, patient: facility_2_patients.first, facility: facility_2, recorded_at: jan_2020 + 2.months)
         create(:bp_with_encounter, systolic: 110, diastolic: 65, patient: facility_2_patients.second, facility: facility_2, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(jan_2020.to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -977,7 +977,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 145, diastolic: 95, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -1001,7 +1001,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:bp_with_encounter, systolic: 145, diastolic: 95, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-          stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+          stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
           refresh_views
 
           schema = described_class.new([facility_1.region, region], periods: range)
@@ -1027,7 +1027,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:bp_with_encounter, systolic: 145, diastolic: 95, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
         create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-        stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -1051,7 +1051,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:bp_with_encounter, systolic: 145, diastolic: 95, patient: facility_1_patients.third, facility: facility_1, recorded_at: jan_2020 + 2.months)
           create(:blood_sugar, :with_encounter, :random, :bs_below_200, patient: facility_1_patients.fourth, facility: facility_1, recorded_at: jan_2020 + 2.months)
 
-          stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+          stub_refresh_months((jan_2020 - 1.month).to_date, jan_2020.to_date + 3.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
           refresh_views
 
           schema = described_class.new([facility_1.region, region], periods: range)
@@ -1085,7 +1085,7 @@ describe Reports::RegionSummarySchema, type: :model do
         create(:prescription_drug, name: "Atorvastatin", patient: facility_1_patients.first, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
         create(:prescription_drug, name: "Simvastatin", patient: facility_1_patients.second, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
 
-        stub_refresh_months(may_2025.to_date, (june_2025_date + 1.month).to_date, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+        stub_refresh_months(may_2025.to_date, (june_2025_date + 1.month).to_date, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
         refresh_views
 
         schema = described_class.new([facility_1.region, region], periods: range)
@@ -1114,7 +1114,7 @@ describe Reports::RegionSummarySchema, type: :model do
           create(:prescription_drug, name: "Atorvastatin", patient: facility_1_patients.first, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
           create(:prescription_drug, name: "Simvastatin", patient: facility_1_patients.second, facility: facility_1, device_created_at: may_2025, device_updated_at: may_2025)
 
-          stub_refresh_months(may_2025.to_date, (june_2025_date + 1.month).to_date, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
+          stub_refresh_months(may_2025.to_date, (june_2025_date + 1.month).to_date, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState)
           refresh_views
 
           schema = described_class.new([facility_1.region, region], periods: range)
@@ -1148,7 +1148,7 @@ describe Reports::RegionSummarySchema, type: :model do
       create(:patient, :hypertension_and_diabetes, registration_facility: facility_2, recorded_at: feb_2019)
       create(:patient, :hypertension_and_diabetes, registration_facility: facility_2, recorded_at: mar_2019)
 
-      stub_refresh_months(jan_2019.to_date, jan_2019.to_date + 4.months, Reports::PatientState, Reports::PatientBloodSugar, Reports::FacilityState)
+      stub_refresh_months(jan_2019.to_date, jan_2019.to_date + 4.months, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::FacilityState)
       refresh_views
 
       schema = described_class.new([facility_1.region, facility_2.region, region], periods: range)
@@ -1202,7 +1202,7 @@ describe Reports::RegionSummarySchema, type: :model do
     }
 
     before {
-      stub_refresh_months(Date.today - 3.months, Date.today, Reports::PatientState, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState, Reports::OverduePatient)
+      stub_refresh_months(Date.today - 3.months, Date.today, Reports::PatientState, Reports::PatientBloodPressure, Reports::PatientBloodSugar, Reports::PatientVisit, Reports::FacilityState, Reports::OverduePatient)
     }
 
     describe "#patients_called_rates" do
