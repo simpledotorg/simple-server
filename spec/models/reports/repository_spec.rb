@@ -259,14 +259,41 @@ RSpec.describe Reports::Repository, type: :model do
         expect(repo.overdue_patients_called_by_user[facility.slug].keys).to all(be_in(range.to_a))
       end
 
-      it "caches each period range separately" do
-        Rails.cache.clear
-        wide = Reports::Repository.new(facility.region, periods: ((this_month - 5.months).to_period..this_month.to_period))
-        narrow = Reports::Repository.new(facility.region, periods: ((this_month - 2.months).to_period..this_month.to_period))
+      def warm(range)
+        RequestStore.store[:bust_cache] = true
+        repo = Reports::Repository.new(facility.region, periods: range)
+        repo.overdue_patients_called_by_user
+        repo.contactable_overdue_patients_called_by_user
+      ensure
+        RequestStore.store[:bust_cache] = false
+      end
 
-        expect(narrow.overdue_patients_called_by_user[facility.slug].keys).not_to include((this_month - 4.months).to_period)
-        expect(wide.overdue_patients_called_by_user[facility.slug][(this_month - 4.months).to_period][user_2.id]).to eq(1)
-        expect(wide.contactable_overdue_patients_called_by_user[facility.slug].keys).to include((this_month - 4.months).to_period)
+      it "serves a narrower range from the months cached by a wider range, and picks up a re-warm" do
+        Rails.cache.clear
+        warmer_range = ((this_month - 5.months).to_period..this_month.to_period)
+        dashboard_range = ((this_month - 2.months).to_period..this_month.to_period)
+        warm(warmer_range)
+
+        create(:call_result, user: user_1, facility: facility, patient: create(:patient, assigned_facility: facility, recorded_at: 10.months.ago), device_created_at: this_month)
+        refresh_views
+
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(1)
+
+        warm(warmer_range)
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+        expect(dashboard.contactable_overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+      end
+
+      it "leaves out months without calls and months outside the range" do
+        Rails.cache.clear
+        repo = Reports::Repository.new(facility.region, periods: ((this_month - 5.months).to_period..this_month.to_period))
+        counts = repo.overdue_patients_called_by_user[facility.slug]
+
+        expect(counts[(this_month - 4.months).to_period][user_2.id]).to eq(1)
+        expect(counts[(this_month - 5.months).to_period]).to be_nil
+        expect(counts.keys).not_to include((this_month - 6.months).to_period)
       end
     end
 
