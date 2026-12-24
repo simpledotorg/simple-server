@@ -2,6 +2,8 @@ class ExotelCallDetailsJob < ApplicationJob
   DEFAULT_RETRY_TIMES = 5
   DEFAULT_RETRY_SECONDS = 10.minutes.seconds.to_i
 
+  self.log_arguments = false
+
   retry_on ExotelAPIService::HTTPError,
     wait: EnvHelper.get_int("EXOTEL_CALL_DETAILS_JOB_RETRY_SECONDS", DEFAULT_RETRY_SECONDS),
     attempts: EnvHelper.get_int("EXOTEL_CALL_DETAILS_JOB_RETRY_TIMES", DEFAULT_RETRY_TIMES)
