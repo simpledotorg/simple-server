@@ -4,6 +4,7 @@ module Navigations
     MAIN_MENU = {css: "#navigation"}
     MAIN_MENU_TABS = {css: ".nav-link"}
     MORE_DROPDOWN = {css: ".nav-link-dropdown"}
+    OWNER_MAIN_MENU_TABS = ["Home", "Reports", "Facility trends", "Overdue patients", "Resources & training", "Settings"].freeze
 
     def hover_nav
       find(MAIN_MENU[:css]).hover
@@ -15,8 +16,10 @@ module Navigations
     end
 
     def validate_owners_home_page
-      main_menu_tabs = all_elements(MAIN_MENU_TABS)
-      main_menu_tabs.each(&:visible?)
+      hover_nav
+      OWNER_MAIN_MENU_TABS.each do |tab|
+        assert_selector(MAIN_MENU_TABS[:css], text: tab)
+      end
     end
 
     def open_more

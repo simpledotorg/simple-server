@@ -15,11 +15,11 @@ class ApplicationPage
     end
   end
 
-  def present?(element, scope = {Capybara.default_selector => "html"})
+  def assert_present(element, scope = {Capybara.default_selector => "html"})
     scope_key = scope.keys[0]
     within(scope_key, scope[scope_key]) do
       key = element.keys[0]
-      has_selector?(key, element[key])
+      assert_selector(key, element[key])
     end
   end
 
@@ -47,11 +47,11 @@ class ApplicationPage
     end
   end
 
-  def not_present?(element, scope = {Capybara.default_selector => "html"})
+  def assert_absent(element, scope = {Capybara.default_selector => "html"})
     scope_key = scope.keys[0]
     within(scope_key, scope[scope_key]) do
       key = element.keys[0]
-      has_no_selector?(key, element[key])
+      assert_no_selector(key, element[key])
     end
   end
 
@@ -63,11 +63,11 @@ class ApplicationPage
     end
   end
 
-  def verify_text(element, value, scope = {Capybara.default_selector => "html"})
+  def assert_element_text(element, value, scope = {Capybara.default_selector => "html"})
     scope_key = scope.keys[0]
     within(scope_key, scope[scope_key]) do
       key = element.keys[0]
-      find(key, element[key]).text.include?(value)
+      assert_selector(key, element[key], text: value)
     end
   end
 end

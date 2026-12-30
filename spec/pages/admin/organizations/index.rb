@@ -5,15 +5,14 @@ module AdminPage
       ORGANIZATION_NAME = {css: "div.card"}.freeze
 
       def is_organization_name_present(expected_org_name)
-        org_name = all_elements(ORGANIZATION_NAME)
-        org_name.each do |name|
-          name.text.include? expected_org_name
-        end
+        assert_selector(ORGANIZATION_NAME[:css], text: expected_org_name)
       end
 
       def delete_organization(org_name)
         within(:xpath, "//a[text()='#{org_name}']/../../..") do
-          find(:css, "i.fa-trash-alt").click
+          accept_confirm("Are you sure you want to delete #{org_name}?") do
+            find(:css, "i.fa-trash-alt").click
+          end
         end
       end
 

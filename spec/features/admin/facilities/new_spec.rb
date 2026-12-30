@@ -7,7 +7,6 @@ RSpec.feature "New facility page functionality", type: :feature do
   context "teleconsultation enabled" do
     before(:each) do
       facility_group = create(:facility_group, organization: create(:organization))
-      visit root_path
       sign_in(admin.email_authentication)
       visit new_admin_facility_group_facility_path(facility_group.id)
       new_facility_page.enable_teleconsultation

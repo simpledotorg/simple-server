@@ -3,17 +3,14 @@ module AdminPage
     class Index < ApplicationPage
       PAGE_TITLE = {css: "div.page-header"}.freeze
       DISTRICT_DROPDOWN = {css: "select[name='district']"}.freeze
-      PAGE_DROPDOWN = {css: "select[name='per_page']"}.freeze
       FACILITY_NAME = {id: "facility_name"}.freeze
       REASON_FOR_DENIAL_EDITBOX = {id: "reason_for_denial"}.freeze
       DENY_ACCESS_BUTTON = {css: "input[value='Deny Access']"}.freeze
 
       def verify_user_landing_page
-        present?(PAGE_TITLE)
-        present?(DISTRICT_DROPDOWN)
-        present?(PAGE_DROPDOWN)
-        page.has_content?("All districts")
-        page.has_content?("Per page")
+        assert_present(PAGE_TITLE)
+        assert_present(DISTRICT_DROPDOWN)
+        assert_text("All districts")
       end
 
       def click_on_district_dropdown
@@ -29,14 +26,6 @@ module AdminPage
         within("#district-selector") do
           select name, from: "district"
         end
-      end
-
-      def get_all_user_count
-        find_all(:css, "div.card").size
-      end
-
-      def get_all_user(district_name)
-        find_all(:xpath, "//div[@name='" + district_name + "']").size
       end
 
       def deny_access(user_name)
@@ -62,7 +51,7 @@ module AdminPage
       end
 
       def is_facility_name_present(name)
-        verify_text(FACILITY_NAME, name)
+        assert_element_text(FACILITY_NAME, name)
       end
     end
   end

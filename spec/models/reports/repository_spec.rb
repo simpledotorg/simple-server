@@ -35,9 +35,7 @@ RSpec.describe Reports::Repository, type: :model do
       _patient_2 = create(:patient, recorded_at: june_1_2018, assigned_facility: other_facility, registration_facility: facility_1, registration_user: user)
       follow_up_patient = create(:patient, recorded_at: july_2018, assigned_facility: other_facility, registration_user: user)
       create(:blood_pressure, patient: follow_up_patient, facility: facility_3, recorded_at: june_30_2020, user: user)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(june_1_2018.to_date, june_30_2020.to_date))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(june_1_2018.to_date, june_30_2020.to_date))
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(june_1_2018.to_date, june_30_2020.to_date))
+      stub_refresh_months(june_1_2018.to_date, june_30_2020.to_date, Reports::PatientBloodPressure, Reports::PatientState, Reports::FacilityState, Reports::PatientFollowUp)
       refresh_views
 
       regions = [district_region, region_with_no_patients, facility_1.region, facility_3.region]
@@ -51,9 +49,7 @@ RSpec.describe Reports::Repository, type: :model do
 
   context "counts and rates" do
     before {
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
-      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 8, 1), Date.new(2021, 1, 1)))
+      stub_refresh_months(Date.new(2018, 8, 1), Date.new(2021, 1, 1), Reports::PatientBloodPressure, Reports::PatientState, Reports::PatientVisit, Reports::FacilityState)
     }
 
     it "gets assigned and registration counts for single facility region" do
@@ -189,8 +185,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:call_result, user: user_2, facility: facility, patient: patient_2, device_created_at: this_month)
       create(:call_result, user: user_1, facility: facility, patient: patient_3, device_created_at: one_month_ago)
       create(:call_result, user: user_2, facility: facility, patient: patient_4, device_created_at: two_months_ago)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
-      allow(Reports::OverduePatient).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
+      stub_refresh_months(10.months.ago.to_date, Date.today, Reports::PatientBloodPressure, Reports::PatientState, Reports::OverduePatient)
       refresh_views
 
       repo = Reports::Repository.new(facility.region, periods: (two_months_ago.to_period..this_month.to_period))
@@ -223,8 +218,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:call_result, user: user_2, facility: facility, patient: patient_1, device_created_at: this_month)
       create(:call_result, user: user_1, facility: facility, patient: patient_2, device_created_at: one_month_ago)
       create(:call_result, user: user_2, facility: facility, patient: patient_without_phone, device_created_at: two_months_ago)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(three_months_ago.to_date, Date.today))
-      allow(Reports::OverduePatient).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(three_months_ago.to_date, Date.today))
+      stub_refresh_months(three_months_ago.to_date, Date.today, Reports::PatientBloodPressure, Reports::PatientState, Reports::OverduePatient)
       refresh_views
 
       repo = Reports::Repository.new(facility.region, periods: (two_months_ago.to_period..this_month.to_period))
@@ -233,6 +227,74 @@ RSpec.describe Reports::Repository, type: :model do
       expect(repo.contactable_overdue_patients_called_by_user[facility.slug][one_month_ago.to_period][user_1.id]).to eq(1)
       expect(repo.contactable_overdue_patients_called_by_user[facility.slug][two_months_ago.to_period]).to be_nil
       expect(repo.contactable_overdue_patients_called_by_user[facility.slug][three_months_ago.to_period]).to be_nil
+    end
+
+    context "overdue patients called by user, limited to the repository periods" do
+      let(:timezone) { Time.find_zone(Period::REPORTING_TIME_ZONE) }
+      let(:this_month) { timezone.local(Date.today.year, Date.today.month, 1, 0, 0, 0) }
+      let(:facility) { create(:facility, facility_group: facility_group_1) }
+      let(:user_1) { create(:user, registration_facility: facility) }
+      let(:user_2) { create(:user, registration_facility: facility) }
+
+      before do
+        [0, 1, 2, 4].each_with_index do |months_ago, i|
+          patient = create(:patient, assigned_facility: facility, recorded_at: 10.months.ago)
+          create(:call_result, user: i.even? ? user_1 : user_2, facility: facility, patient: patient, device_created_at: this_month - months_ago.months)
+        end
+        stub_refresh_months(10.months.ago.to_date, Date.today, Reports::PatientBloodPressure, Reports::PatientState, Reports::OverduePatient)
+        refresh_views
+      end
+
+      it "returns the same counts as the unfiltered query for every month in the range" do
+        range = ((this_month - 2.months).to_period..this_month.to_period)
+        unfiltered = OverduePatientsQuery.new.count_patients_called(facility.region, :month, group_by: :called_by_user_id)
+        unfiltered_contactable = OverduePatientsQuery.new.count_contactable_patients_called(facility.region, :month, group_by: :called_by_user_id)
+        repo = Reports::Repository.new(facility.region, periods: range)
+
+        range.each do |period|
+          expect(repo.overdue_patients_called_by_user[facility.slug][period]).to eq(unfiltered[period])
+          expect(repo.contactable_overdue_patients_called_by_user[facility.slug][period]).to eq(unfiltered_contactable[period])
+        end
+        expect(unfiltered.keys).to include((this_month - 4.months).to_period)
+        expect(repo.overdue_patients_called_by_user[facility.slug].keys).to all(be_in(range.to_a))
+      end
+
+      def warm(range)
+        RequestStore.store[:bust_cache] = true
+        repo = Reports::Repository.new(facility.region, periods: range)
+        repo.overdue_patients_called_by_user
+        repo.contactable_overdue_patients_called_by_user
+      ensure
+        RequestStore.store[:bust_cache] = false
+      end
+
+      it "serves a narrower range from the months cached by a wider range, and picks up a re-warm" do
+        Rails.cache.clear
+        warmer_range = ((this_month - 5.months).to_period..this_month.to_period)
+        dashboard_range = ((this_month - 2.months).to_period..this_month.to_period)
+        warm(warmer_range)
+
+        create(:call_result, user: user_1, facility: facility, patient: create(:patient, assigned_facility: facility, recorded_at: 10.months.ago), device_created_at: this_month)
+        refresh_views
+
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(1)
+
+        warm(warmer_range)
+        dashboard = Reports::Repository.new(facility.region, periods: dashboard_range)
+        expect(dashboard.overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+        expect(dashboard.contactable_overdue_patients_called_by_user[facility.slug][this_month.to_period][user_1.id]).to eq(2)
+      end
+
+      it "leaves out months without calls and months outside the range" do
+        Rails.cache.clear
+        repo = Reports::Repository.new(facility.region, periods: ((this_month - 5.months).to_period..this_month.to_period))
+        counts = repo.overdue_patients_called_by_user[facility.slug]
+
+        expect(counts[(this_month - 4.months).to_period][user_2.id]).to eq(1)
+        expect(counts[(this_month - 5.months).to_period]).to be_nil
+        expect(counts.keys).not_to include((this_month - 6.months).to_period)
+      end
     end
 
     it "can count registrations and cumulative registrations by gender" do
@@ -515,8 +577,7 @@ RSpec.describe Reports::Repository, type: :model do
         htn_patients.each { |p| create(:bp_with_encounter, :under_control, facility: facility_1, patient: p, recorded_at: period.to_date, user: user) }
       end
     end
-    allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 1, 1)))
-    allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 1, 1)))
+    stub_refresh_months(Date.new(2019, 10, 1), Date.new(2020, 1, 1), Reports::FacilityState, Reports::PatientFollowUp)
     refresh_views
     repo = described_class.new(facility_1, periods: range)
     expected = {
@@ -548,8 +609,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:bp_with_encounter, recorded_at: jan_2020.advance(days: 13), patient: p, facility: facility_2, user: user)
       create(:prescription_drug, recorded_at: jan_2020.advance(days: 10), patient: p, facility: facility_1, user: user)
     end
-    allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 3, 1)))
-    allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2019, 10, 1), Date.new(2020, 3, 1)))
+    stub_refresh_months(Date.new(2019, 10, 1), Date.new(2020, 3, 1), Reports::FacilityState, Reports::PatientFollowUp)
     refresh_views
     expected = {
       "October 1st 2019" => 2,
@@ -581,8 +641,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:bp_with_encounter, recorded_at: 2.months.ago, facility: facility_1, patient: patient_2, user: user_2)
       create(:bp_with_encounter, recorded_at: 1.month.ago, facility: facility_2, patient: patient_1)
       create(:appointment, recorded_at: 1.month.ago, facility: facility_2, patient: patient_1)
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
+      stub_refresh_months(10.months.ago.to_date, Date.today, Reports::FacilityState, Reports::PatientFollowUp)
       refresh_views
 
       repo = described_class.new([facility_1, facility_2], periods: periods)
@@ -608,8 +667,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:bp_with_encounter, recorded_at: "February 10th 2021", facility: facility_1, patient: patient_1, user: user_1)
       create(:bp_with_encounter, recorded_at: "February 11th 2021", facility: facility_1, patient: patient_1, user: user_1)
       create(:bp_with_encounter, recorded_at: "February 12th 2021", facility: facility_1, patient: patient_1, user: user_2)
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
+      stub_refresh_months(10.months.ago.to_date, Date.today, Reports::FacilityState, Reports::PatientFollowUp)
       refresh_views
 
       repo = described_class.new([facility_1, facility_2], periods: periods)
@@ -631,9 +689,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:bp_with_encounter, recorded_at: "February 10th 2021", facility: facility_1, patient: patient_1)
       create(:bp_with_encounter, recorded_at: "February 11th 2021", facility: facility_1, patient: patient_2)
       create(:bp_with_encounter, recorded_at: "February 12th 2021", facility: facility_1, patient: patient_3)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
+      stub_refresh_months(10.months.ago.to_date, Date.today, Reports::PatientBloodPressure, Reports::PatientState, Reports::FacilityState, Reports::PatientFollowUp)
       refresh_views
 
       repo = described_class.new([facility_1, facility_2], periods: periods)
@@ -669,7 +725,7 @@ RSpec.describe Reports::Repository, type: :model do
       create(:bp_with_encounter, recorded_at: 1.month.ago, facility: facility_2, patient: patient_1, user: user_1)
       create(:bp_with_encounter, recorded_at: (1.month.ago + 1.day), facility: facility_2, patient: patient_1, user: user_1)
       create(:bp_with_encounter, recorded_at: 1.month.ago, facility: facility_2, patient: patient_2, user: user_1)
-      allow(Reports::PatientFollowUp).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(10.months.ago.to_date, Date.today))
+      stub_refresh_months(10.months.ago.to_date, Date.today, Reports::PatientFollowUp)
       refresh_views
 
       repo = described_class.new([facility_1, facility_2], periods: periods)
@@ -705,9 +761,7 @@ RSpec.describe Reports::Repository, type: :model do
       # patient who is not LTFU
       non_ltfu_patient = FactoryBot.create(:patient, assigned_facility: facility, recorded_at: "July 1st 2019 00:00:00 UTC", registration_user: user)
       create(:bp_with_encounter, recorded_at: "July 1st 2019 00:00:00", facility: facility, patient: non_ltfu_patient, user: user)
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
-      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
+      stub_refresh_months(Date.new(2018, 1, 1), Date.new(2020, 1, 1), Reports::PatientBloodPressure, Reports::PatientState, Reports::PatientVisit, Reports::FacilityState)
       refresh_views
 
       jan_2020_range = (Period.month(jan_2020.advance(months: -24))..Period.month(jan_2020))
@@ -731,9 +785,7 @@ RSpec.describe Reports::Repository, type: :model do
       # April 2019 when they get a BP taken. They are then missed_visit again starting in July 2019.
       missed_visit_2 = FactoryBot.create(:patient, assigned_facility: facility, recorded_at: "Jan 1st 2018 00:00:00 UTC", registration_user: user)
       create(:bp_with_encounter, :under_control, facility: facility, patient: missed_visit_2, recorded_at: "April 1st 2019 23:59:00 UTC")
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
-      allow(Reports::PatientVisit).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(ReportingHelpers.get_refresh_months_between_dates(Date.new(2018, 1, 1), Date.new(2020, 1, 1)))
+      stub_refresh_months(Date.new(2018, 1, 1), Date.new(2020, 1, 1), Reports::PatientBloodPressure, Reports::PatientState, Reports::PatientVisit, Reports::FacilityState)
       refresh_views
 
       jan_2020_range = (Period.month(jan_2020.advance(months: -24))..Period.month(jan_2020))
@@ -967,17 +1019,10 @@ RSpec.describe Reports::Repository, type: :model do
     let(:single_period) { end_period }
 
     before do
-      allow(Reports::PatientState).to receive(:get_refresh_months).and_return(
-        ReportingHelpers.get_refresh_months_between_dates(
-          start_period.advance(months: -Reports::REGISTRATION_BUFFER_IN_MONTHS).to_date,
-          end_period.to_date
-        )
-      )
-      allow(Reports::FacilityState).to receive(:get_refresh_months).and_return(
-        ReportingHelpers.get_refresh_months_between_dates(
-          start_period.advance(months: -Reports::REGISTRATION_BUFFER_IN_MONTHS).to_date,
-          end_period.to_date
-        )
+      stub_refresh_months(
+        start_period.advance(months: -Reports::REGISTRATION_BUFFER_IN_MONTHS).to_date,
+        end_period.to_date,
+        Reports::PatientBloodPressure, Reports::PatientState, Reports::FacilityState
       )
 
       diabetes_patients = create_list(:patient, 3, :diabetes,

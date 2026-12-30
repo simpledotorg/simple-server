@@ -11,7 +11,6 @@ RSpec.feature "test medication list detail page functionality", type: :feature d
   new_medication = AdminPage::ProtocolDrugs::New.new
 
   before(:each) do
-    visit root_path
     sign_in(owner.email_authentication)
     visit admin_protocols_path
   end
@@ -56,6 +55,10 @@ RSpec.feature "test medication list detail page functionality", type: :feature d
       medication_list.select_medication_list(medication_list_1.name)
       medication_list_show.click_edit_medication_button("#{medication_1.name}-#{medication_1.dosage}")
       AdminPage::ProtocolDrugs::Edit.new.edit_medication_info("50mg", "AXDFC")
+
+      medication_1.reload
+      expect(medication_1.dosage).to eq("50mg")
+      expect(medication_1.rxnorm_code).to eq("AXDFC")
     end
   end
 end

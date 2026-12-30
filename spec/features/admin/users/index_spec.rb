@@ -13,13 +13,12 @@ RSpec.feature "Admin User page functionality", type: :feature do
   let!(:facility_obvious) { create(:facility, facility_group: group_Bangalore, name: "Obvious", district: "Obvious") }
   let!(:a_user) { create(:user, :with_phone_number_authentication, registration_facility: facility_obvious) }
   user_page = AdminPage::Users::Index.new
-  login_page = AdminPage::Sessions::New.new
   navigation = Navigations::DashboardPageNavigation.new
 
   context "Admin User landing page" do
     before(:each) do
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
     end
 
     it "Verify User landing page" do
@@ -46,7 +45,6 @@ RSpec.feature "Admin User page functionality", type: :feature do
     let!(:var_amir) { create(:facility, facility_group: var_path_facility_group, name: "Dr Amir Sen", district: "dharavi") }
 
     user_page = AdminPage::Users::Index.new
-    login_page = AdminPage::Sessions::New.new
     navigation = Navigations::DashboardPageNavigation.new
     edit_page = AdminPage::Users::Edit.new
 
@@ -54,55 +52,56 @@ RSpec.feature "Admin User page functionality", type: :feature do
       create_list(:user, 5, registration_facility: facility_hoshiarpur)
       create_list(:user, 4, registration_facility: facility_buchho)
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
 
       user_page.select_district("All districts")
-      expect(user_page.get_all_user_count).to eq(10)
+      expect(page).to have_css("div.card", count: 10)
 
       user_page.select_district(facility_hoshiarpur.district)
       user_page.is_facility_name_present(facility_hoshiarpur.name)
-      expect(user_page.get_all_user(facility_hoshiarpur.district)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{facility_hoshiarpur.district}\']", count: 5)
 
       user_page.select_district(facility_buchho.district)
       user_page.is_facility_name_present(facility_buchho.name)
-      expect(user_page.get_all_user(facility_buchho.district)).to eq(4)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.district}\']", count: 4)
     end
 
     it " should be able to edit User facility" do
       user = create_list(:user, 5, registration_facility: facility_buchho)
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
 
       user_page.select_district(facility_buchho.district)
       # assertion for chc buchoo facility
-      expect(user_page.get_all_user(facility_buchho.name)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.name}\']", count: 5)
 
       # edit facility to hoshiarpur  for a nth user(last) in chc buchho
       user_page.click_edit_button(user.last.full_name)
       edit_page.edit_registration_facility(facility_hoshiarpur.name)
 
+      expect(page).to have_content("User was successfully updated.")
+
       # user should be displayed in hoshiarpur as we have edited its registration facility
-      sleep(5)
       visit admin_users_path
       user_page.select_district(facility_hoshiarpur.district)
-      expect(user_page.get_all_user(facility_hoshiarpur.name)).to eq(1)
+      expect(page).to have_css("div.card[name=\'#{facility_hoshiarpur.name}\']", count: 1)
 
       # select chc buchho and verify total user count should get reduced by 1
       user_page.select_district(facility_buchho.district)
-      expect(user_page.get_all_user(facility_buchho.name)).to eq(4)
+      expect(page).to have_css("div.card[name=\'#{facility_buchho.name}\']", count: 4)
     end
 
     it " should display user list for - Path Dr Amir Sen" do
       create_list(:user, 5, registration_facility: var_amir)
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
 
       user_page.select_district(var_amir.district)
       user_page.is_facility_name_present(var_amir.name)
-      expect(user_page.get_all_user(var_amir.name)).to eq(5)
+      expect(page).to have_css("div.card[name=\'#{var_amir.name}\']", count: 5)
     end
   end
 
@@ -112,7 +111,6 @@ RSpec.feature "Admin User page functionality", type: :feature do
     let!(:facility_Buchoo) { create(:facility, name: "CHC Buchho") }
 
     user_page = AdminPage::Users::Index.new
-    login_page = AdminPage::Sessions::New.new
     navigation = Navigations::DashboardPageNavigation.new
 
     it "deny user access" do
@@ -120,9 +118,13 @@ RSpec.feature "Admin User page functionality", type: :feature do
       user.sync_approval_status = User.sync_approval_statuses[:requested]
       user.save
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
       user_page.deny_access(user.full_name)
+
+      expect(page).to have_content("User access has been disabled.")
+      expect(user.reload.sync_approval_status).to eq("denied")
+      expect(user.sync_approval_status_reason).to end_with("; incorrect mobile")
     end
 
     it "allow access" do
@@ -130,9 +132,12 @@ RSpec.feature "Admin User page functionality", type: :feature do
       user.sync_approval_status = User.sync_approval_statuses[:requested]
       user.save
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
       user_page.allow_access(user.full_name)
+
+      expect(page).to have_content("User access has been enabled.")
+      expect(user.reload.sync_approval_status).to eq("allowed")
     end
 
     it "allow access for user with denied access" do
@@ -140,9 +145,12 @@ RSpec.feature "Admin User page functionality", type: :feature do
       user.sync_approval_status = User.sync_approval_statuses[:denied]
       user.save
 
+      sign_in(owner.email_authentication)
       visit admin_users_path
-      login_page.do_login(owner.email, owner.password)
       user_page.allow_access(user.full_name)
+
+      expect(page).to have_content("User access has been enabled.")
+      expect(user.reload.sync_approval_status).to eq("allowed")
     end
   end
 end

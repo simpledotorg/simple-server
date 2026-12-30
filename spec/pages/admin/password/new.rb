@@ -11,9 +11,9 @@ module AdminPage
       def do_reset_password(email)
         type(EMAIL_TEXT_BOX, email)
         click(RESET_PASSWORD_BUTTON)
-        present?(MESSAGE)
+        assert_present(MESSAGE)
         click(MESSAGE_CROSS_BUTTON)
-        not_present?(MESSAGE)
+        assert_absent(MESSAGE)
       end
 
       def click_login_link
@@ -21,9 +21,9 @@ module AdminPage
       end
 
       def assert_forgot_password_landing_page
-        present?(EMAIL_TEXT_BOX)
-        present?(RESET_PASSWORD_BUTTON)
-        present?(LOGIN)
+        assert_present(EMAIL_TEXT_BOX)
+        assert_present(RESET_PASSWORD_BUTTON)
+        assert_present(LOGIN)
       end
 
       def click_on_unlock_instruction_link
